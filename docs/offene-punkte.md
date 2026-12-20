@@ -88,7 +88,119 @@ und ein Titel, der beide Sorten meint.
 
 Ziel: Welle 2, mit dem Zugriff auf Wissenskarten.
 
+### Koch-Plugin: Was der Prototyp klären muss
+
+Aus dem Interview zum Koch-Plugin am 20.12.2026. Die App soll ohne eigenen
+Server über Microsoft Graph direkt auf OneDrive arbeiten. Belegt ist das nicht,
+`sharedWithMe` liefert seit November 2026 keine Daten mehr. Der Prototyp zum
+Wegwerfen klärt: Entra-Registrierung über einen kostenlosen Tenant; Anmeldung
+einer zweiten Person mit eigenem Microsoft-Konto; Lesen der Rezeptsammlung über
+ihren Freigabelink (`/shares/{link}/driveItem`); Schreiben in `vormerkungen\`,
+wenn die Sammlung sonst nur zum Lesen geteilt ist; Lesen und Schreiben der
+Daten eines Haushalts auf einem anderen OneDrive; ob ein Erfasser die geteilte
+Sammlung über „Zu ‚Meine Dateien‘ hinzufügen“ zuverlässig auf seinen Rechner
+synchronisiert. Hält das, kommt das ADR zur Architektur dazu, sonst eine
+gehostete Datenbank als Ausweichweg.
+
+Ziel: Koch-Welle zum Prototyp.
+
+### Koch-Plugin: Festlegungen für das Datenmodell
+
+Aus dem Interview zum Koch-Plugin am 20.12.2026, für `DATENMODELL.md` unter
+`plugins/kochen/referenzen/`, das maßgeblich für Plugin und App ist:
+
+- Rezepte und Quellen als Markdown mit Frontmatter. Was die App schreibt, als
+  JSON in kleinen Dateien: Speiseplan eine Datei je Tag, Kochprotokoll und
+  Vormerkungen eine je Eintrag, die Einkaufsliste eine Datei, vor dem
+  Schreiben auf fremde Änderungen geprüft und zusammengeführt.
+- Die Kennung eines Rezepts trägt die Erfassernummer, nach dem Muster von
+  ADR-0011.
+- Ein erzeugter Index pro Erfasser mit der Erschließung seiner Rezepte. Die App
+  liest alle Teile zusammen. Wer ein fremdes Rezept korrigiert, baut dessen
+  Teil mit neu.
+- Bücher als Quelle über die ISBN erkannt, sonst über Titel und Autor. Eine
+  Webseite ist eine Quelle, jedes Rezept trägt seine Adresse und eine
+  Sicherungskopie. Alle Bilder der Quelle werden übernommen.
+- Verweise auf Grundrezepte stehen in der Erschließung. Fehlt das Grundrezept,
+  meldet der Import es als Kandidaten.
+- Doppelt ist nur dieselbe Seite derselben Quelle oder dieselbe Adresse.
+- Vor einem Import vermerkt der Skill „übernommen von Erfasser n“ an der
+  Vormerkung oder Quelle. Das ist ein Hinweis, kein Schloss.
+- Markerdateien für die Rezeptsammlung (mit den Erfassern und ihren Nummern)
+  und für jeden Haushalt (Personen, Mahlzeiten, Grundvorrat), beide mit
+  Formatversion. Plugin und App schreiben nichts in ein Format, das neuer ist,
+  als sie kennen.
+
+Ziel: Koch-Welle zum Datenmodell und Rezeptimport.
+
 ## Bewusst nicht gebaut
+
+### Koch-Plugin: Vorratshaltung
+
+Die Einkaufsliste kennt nur den Grundvorrat, den sie ausblendet. Was gerade im
+Kühlschrank liegt, führt niemand. Aus dem Interview zum Koch-Plugin am
+20.12.2026.
+
+Ziel: bewusst nicht. Auslöser: Der Haushalt kauft regelmäßig doppelt ein,
+weil die Liste nicht weiß, was noch da ist.
+
+### Koch-Plugin: Rezepte aus Videos
+
+Importiert werden Webseiten, Fotos, PDFs und eigene Stichpunkte, keine Videos
+von YouTube oder Instagram. Aus dem Interview zum Koch-Plugin am 20.12.2026.
+
+Ziel: bewusst nicht. Auslöser: Mehrere Vormerkungen sind Videos.
+
+### Koch-Plugin: Vorschläge über ein Sprachmodell in der App
+
+Die App schlägt über Suche und Filter auf der Erschließung vor, ohne
+Sprachmodell. Eines bräuchte einen eigenen Server für den API-Schlüssel und
+kostet pro Anfrage. Aus dem Interview zum Koch-Plugin am 20.12.2026.
+
+Ziel: bewusst nicht. Auslöser: Freie Wünsche wie „irgendwas Leichtes mit
+Kokos“ finden mit der Suche regelmäßig nichts Passendes.
+
+### Koch-Plugin: Technik als eigene Kartensorte
+
+Das Koch-Plugin kennt nur Rezepte. Technik, etwa wie man ein Ei pochiert oder
+einen Fond ansetzt, bleibt in der Quelle, etwa den Masterclass-Workbooks, und
+ist über diese zu finden. Beim Volleyball wäre das eine Wissenskarte. Aus dem
+Interview zum Koch-Plugin am 20.12.2026.
+
+Ziel: bewusst nicht. Auslöser: Man sucht in der App nach einer Technik und
+findet sie nicht.
+
+### Koch-Plugin: Bewertungen über Haushalte hinweg
+
+Kochprotokoll und Bewertungen bleiben im Haushalt. Ein „bei allen beliebt“
+über mehrere Haushalte gibt es nicht. Aus dem Interview zum Koch-Plugin am
+20.12.2026.
+
+Ziel: bewusst nicht. Auslöser: Haushalte fragen einander regelmäßig, was sich
+bewährt hat.
+
+### Koch-Plugin: Eine Person in zwei Haushalten
+
+Ein Gerät gehört zu genau einem Haushalt. Wer in zwei Haushalten mitkocht,
+richtet die App neu ein. Aus dem Interview zum Koch-Plugin am 20.12.2026.
+
+Ziel: bewusst nicht. Auslöser: Jemand plant regelmäßig für zwei Haushalte.
+
+### Koch-Plugin: Private Rezepte eines Haushalts
+
+Jedes Rezept in der Rezeptsammlung sehen alle Haushalte. Rezepte nur für einen
+Haushalt, etwa ein Familienrezept, gibt es nicht. Aus dem Interview zum
+Koch-Plugin am 20.12.2026.
+
+Ziel: bewusst nicht. Auslöser: Jemand will ein Rezept festhalten, das nicht
+alle sehen sollen.
+
+### Koch-Plugin: Oberfläche auf Englisch
+
+Die App ist deutsch, zweisprachig ist nur die Erschließung. Aus dem Interview
+zum Koch-Plugin am 20.12.2026.
+
+Ziel: bewusst nicht. Auslöser: Jemand im Haushalt liest kein Deutsch.
 
 ### Das PDF sieht aus wie die Leseansicht
 
@@ -660,6 +772,23 @@ Reihenfolge seit dem Ende der Welle zur Wissenskarte am 31.10.2026, wie in
 1. Welle 2.
 2. Welle 3.
 3. Die Welle zum Stationsbetrieb, mit der niedrigsten Priorität.
+
+### Koch-Plugin
+
+Festgelegt im Interview zum Koch-Plugin am 20.12.2026, unabhängig von der
+Reihenfolge beim Volleyball. Die App liegt in einem eigenen öffentlichen Repo.
+
+1. Koch-Welle zum Prototyp: der Zugriff über Graph, zum Wegwerfen.
+2. Koch-Welle zum Datenmodell und Rezeptimport: `DATENMODELL.md`,
+   Markerdateien, Einzelimport aus Webseite, Foto und Stichpunkten samt
+   Erschließung und Index.
+3. Koch-Welle zum Lesen in der App: Suche und Vorschläge, Rezept, Speiseplan,
+   Bücherregal, offline.
+4. Koch-Welle zum Schreiben in der App: planen, gekocht, Bewertung,
+   Einkaufsliste, Vormerkungen.
+5. Koch-Welle zum Speiseplan mit Claude: Tage vorplanen, Vormerkungen
+   abarbeiten.
+6. Koch-Welle zum Sammelimport, zuerst über die Masterclass-Workbooks.
 
 ### Welle 2
 

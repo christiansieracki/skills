@@ -11,9 +11,14 @@ This repo has **no `GLOSSARY.md` and no `GLOSSARY-MAP.md`** (formerly `CONTEXT.m
 - **`plugins/volleyball/referenzen/SPRACHE.md`** — tone and wording rules for anything written into a workspace.
 - **`docs/adr/`** — decisions and the reasoning behind them. Read the ones touching the area you're about to work in.
 
+The cooking plugin (`plugins/kochen/`) is a second, separate domain with its own set:
+
+- **`plugins/kochen/referenzen/glossary.md`** — its glossary (Rezept, Rezeptsammlung, Erfasser, Erschließung, Quelle, Haushalt, Speiseplan, …). Volleyball terms do not apply there, and vice versa.
+- **`docs/adr/kochen/`** — its decisions, numbered on their own from 0001.
+
 If a file doesn't exist, **proceed silently**. Don't flag its absence.
 
-**Don't create a `GLOSSARY.md` or `CONTEXT.md`**, even where a skill says to create one lazily. A new term belongs in the glossary above. A second glossary is exactly what `DATENMODELL.md` warns against with *"Zweimal pflegen heißt einmal vergessen."*
+**Don't create a `GLOSSARY.md` or `CONTEXT.md`**, even where a skill says to create one lazily. A new term belongs in the glossary of the plugin it concerns. A second glossary is exactly what `DATENMODELL.md` warns against with *"Zweimal pflegen heißt einmal vergessen."*
 
 ## Use the glossary's vocabulary
 
