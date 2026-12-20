@@ -30,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
     AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, HAUSHALT_MARKER, QUELLE_PREFIX,
-    QUELLENARTEN, REZEPT_PREFIX, SAMMLUNG_MARKER, WOCHE, Abbruch,
+    QUELLENARTEN, REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch,
     FrontmatterFehler, kennung_am_dateinamen, konsole_vorbereiten,
     lies_frontmatter, lies_marker, pruefe_formatversion, pruefe_getrennt,
     suche_wurzel, zerlege_kennung,
@@ -506,7 +506,7 @@ def pruefe_haushalt_marker(p: Pruefung, daten: dict) -> None:
 
     kennungen: dict = {}
     for stelle, mahlzeit in eintraege(p, datei, daten, "mahlzeiten",
-                                      {"kennung", "name", "personen", "tage"}, True):
+                                      {"kennung", "name", "personen"}, True):
         kennung = mahlzeit.get("kennung")
         if kennung is None:
             p.melde(datei, f"{stelle}.kennung", FEHLT)
@@ -517,13 +517,6 @@ def pruefe_haushalt_marker(p: Pruefung, daten: dict) -> None:
             einmalig(p, datei, f"{stelle}.kennung", kennung, kennungen, "Die Mahlzeit")
         p.pflichttext(datei, mahlzeit, "name", vorn=f"{stelle}.")
         p.ganze_zahl(datei, mahlzeit, "personen", pflicht=True, vorn=f"{stelle}.")
-        tage = mahlzeit.get("tage")
-        if tage is None:
-            p.melde(datei, f"{stelle}.tage", FEHLT)
-        elif (not isinstance(tage, list) or not tage or any(t not in WOCHE for t in tage)
-              or len(set(tage)) != len(tage)):
-            p.melde(datei, f"{stelle}.tage", f"muss eine Liste von Tagen aus {', '.join(WOCHE)} "
-                                             f"sein, jeder höchstens einmal, steht da: {zeige(tage)}")
 
     grundvorrat = daten.get("grundvorrat")
     if grundvorrat is None:

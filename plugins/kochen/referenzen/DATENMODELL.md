@@ -87,10 +87,9 @@ Ein Feld, das hier nicht steht, ist ein Verstoß. So fällt ein Tippfehler wie
     { "name": "Ben", "konto": null }
   ],
   "mahlzeiten": [
-    { "kennung": "abend", "name": "Abendessen", "personen": 2,
-      "tage": ["mo", "di", "mi", "do", "fr", "sa", "so"] },
-    { "kennung": "mittag", "name": "Mittagessen", "personen": 2,
-      "tage": ["sa", "so"] }
+    { "kennung": "fruehstueck", "name": "Frühstück", "personen": 2 },
+    { "kennung": "mittag", "name": "Mittagessen", "personen": 2 },
+    { "kennung": "abend", "name": "Abendessen", "personen": 2 }
   ],
   "grundvorrat": ["Salz", "Pfeffer", "Öl"]
 }
@@ -103,17 +102,16 @@ Ein Feld, das hier nicht steht, ist ein Verstoß. So fällt ein Tippfehler wie
 | `personen` | ja | mindestens eine Person |
 | `personen[].name` | ja | Name, einmalig im Haushalt |
 | `personen[].konto` | nein | Microsoft-Konto, mit dem die Person sich in der App anmeldet; `null` oder weggelassen für eine Person ohne Konto, etwa ein Kind. Sie zählt bei der Personenzahl trotzdem mit. Ein Konto steht höchstens einmal da. |
-| `mahlzeiten` | ja | mindestens eine Mahlzeit, die es in diesem Haushalt gibt |
+| `mahlzeiten` | ja | mindestens eine Mahlzeit, die es in diesem Haushalt gibt, in der Reihenfolge des Tages. Jede lässt sich an jedem Tag planen; welche an einem Tag gefüllt ist, entscheidet der Speiseplan. |
 | `mahlzeiten[].kennung` | ja | klein, ohne Leerzeichen, etwa `abend`; einmalig. Der Speiseplan verweist darauf. |
 | `mahlzeiten[].name` | ja | wie die App sie zeigt |
 | `mahlzeiten[].personen` | ja | Standard-Personenzahl, ganze Zahl ab 1 |
-| `mahlzeiten[].tage` | ja | an welchen Wochentagen es sie gibt: `mo di mi do fr sa so`, jeder höchstens einmal |
 | `grundvorrat` | ja | Zutaten, die immer im Haus sind, mit ihrem deutschen Namen wie in der normalisierten Zutatenliste; jede höchstens einmal. Darf leer sein. |
 
 `anlegen.py haushalt` braucht mindestens eine Person und lehnt einen Namen oder
-ein Konto ab, das zweimal kommt. Es legt eine Mahlzeit `abend` an jedem Tag an,
-mit so vielen Personen, wie es nennt, und den Grundvorrat Salz, Pfeffer, Öl.
-Alles Weitere trägt man in der Datei nach.
+ein Konto ab, das zweimal kommt. Es legt die Mahlzeiten `fruehstueck`, `mittag`
+und `abend` an, jede mit so vielen Personen, wie es nennt, und den Grundvorrat
+Salz, Pfeffer, Öl. Alles Weitere trägt man in der Datei nach.
 
 Rezeptsammlung und Haushalt liegen in getrennten Ordnern. `anlegen.py` legt
 keine Markerdatei neben die der anderen Art, und `pruefen.py` prüft einen

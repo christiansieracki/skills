@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
-    FORMATVERSION, HAUSHALT_MARKER, SAMMLUNG_MARKER, WOCHE, Abbruch,
+    FORMATVERSION, HAUSHALT_MARKER, SAMMLUNG_MARKER, Abbruch,
     konsole_vorbereiten, lies_marker, pruefe_formatversion, schreibe_json,
     suche_wurzel,
 )
@@ -31,7 +31,9 @@ from kochdaten import (  # noqa: E402
 SAMMLUNG_ORDNER = ["rezepte", "quellen", "bilder", "sicherungen", "index", "vormerkungen"]
 HAUSHALT_ORDNER = ["speiseplan", "kochprotokoll"]
 
-GRUNDVORRAT = ["Salz", "Pfeffer", "Öl"]
+# Die Mahlzeiten eines neuen Haushalts. Jede lässt sich an jedem Tag planen.
+MAHLZEITEN = [("fruehstueck", "Frühstück"), ("mittag", "Mittagessen"), ("abend", "Abendessen")]
+GRUNDVORRAT =["Salz", "Pfeffer", "Öl"]
 
 SAMMLUNG_README = """\
 # Rezeptsammlung
@@ -162,8 +164,8 @@ def main() -> int:
             "formatversion": FORMATVERSION,
             "name": a.name,
             "personen": a.person,
-            "mahlzeiten": [{"kennung": "abend", "name": "Abendessen",
-                            "personen": len(a.person), "tage": list(WOCHE)}],
+            "mahlzeiten": [{"kennung": kennung, "name": name, "personen": len(a.person)}
+                           for kennung, name in MAHLZEITEN],
             "grundvorrat": list(GRUNDVORRAT),
         }
 

@@ -37,8 +37,6 @@ QUELLENARTEN = ["buch", "webseite", "dokument"]
 # Ein Rezept aus dem Kopf eines Erfassers hat keine Quelle im Ordner quellen/.
 EIGEN = "eigen"
 
-WOCHE = ["mo", "di", "mi", "do", "fr", "sa", "so"]
-
 # --------------------------------------------------------------------------
 # Kennung: Präfix, zwei Ziffern Erfassernummer, vier Ziffern laufend
 # --------------------------------------------------------------------------

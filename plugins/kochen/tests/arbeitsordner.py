@@ -46,10 +46,8 @@ HAUSHALT = {
         {"name": "Kind Eins", "konto": None},
     ],
     "mahlzeiten": [
-        {"kennung": "abend", "name": "Abendessen", "personen": 2,
-         "tage": ["mo", "di", "mi", "do", "fr", "sa", "so"]},
-        {"kennung": "mittag", "name": "Mittagessen", "personen": 2,
-         "tage": ["sa", "so"]},
+        {"kennung": "mittag", "name": "Mittagessen", "personen": 2},
+        {"kennung": "abend", "name": "Abendessen", "personen": 2},
     ],
     "grundvorrat": ["Salz", "Pfeffer", "Öl"],
 }

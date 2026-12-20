@@ -77,9 +77,11 @@ class HaushaltAnlegen(unittest.TestCase):
             {"name": "Anna", "konto": "anna@example.com"},
             {"name": "Ben", "konto": None},
         ])
+        # An jedem Tag lässt sich jede Mahlzeit planen; Wochentage gibt es nicht.
         self.assertEqual(marker["mahlzeiten"], [
-            {"kennung": "abend", "name": "Abendessen", "personen": 2,
-             "tage": ["mo", "di", "mi", "do", "fr", "sa", "so"]},
+            {"kennung": "fruehstueck", "name": "Frühstück", "personen": 2},
+            {"kennung": "mittag", "name": "Mittagessen", "personen": 2},
+            {"kennung": "abend", "name": "Abendessen", "personen": 2},
         ])
         self.assertIn("Salz", marker["grundvorrat"])
         for ordner in ("speiseplan", "kochprotokoll"):
