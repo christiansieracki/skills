@@ -7,6 +7,7 @@ Claude-Skills von Christian Sieracki, als Plugin-Marketplace.
 ```
 /plugin marketplace add christiansieracki/skills
 /plugin install volleyball@christiansieracki-skills
+/plugin install kochen@christiansieracki-skills
 ```
 
 ## Aktualisieren
@@ -14,6 +15,7 @@ Claude-Skills von Christian Sieracki, als Plugin-Marketplace.
 ```
 /plugin marketplace update
 /plugin update volleyball@christiansieracki-skills
+/plugin update kochen@christiansieracki-skills
 ```
 
 ## Plugins
@@ -21,6 +23,7 @@ Claude-Skills von Christian Sieracki, als Plugin-Marketplace.
 | Plugin | Inhalt |
 |---|---|
 | [volleyball](plugins/volleyball) | Saisonplanung, Trainingsdesign, Übungsimport und Schaubilder für Volleyballteams |
+| [kochen](plugins/kochen) | Rezeptsammlung für mehrere Haushalte: Rezepte erfassen, erschließen und prüfen |
 
 ## Lizenz
 

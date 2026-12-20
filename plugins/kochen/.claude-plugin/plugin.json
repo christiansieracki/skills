@@ -1,0 +1,7 @@
+{
+  "name": "kochen",
+  "description": "Rezeptsammlung fuer mehrere Haushalte: Rezepte wortgetreu erfassen, zweisprachig erschliessen und gegen das Datenmodell pruefen.",
+  "version": "0.1.0",
+  "author": { "name": "Christian Sieracki" },
+  "license": "MIT"
+}
