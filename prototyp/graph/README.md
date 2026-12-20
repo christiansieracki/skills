@@ -62,10 +62,23 @@ Dann „Alle der Reihe nach“. Die Prüfungen:
 4. Haushalt auf deinem OneDrive lesen und schreiben, mit Prüfung der Version:
    Überschreiben mit aktuellem eTag geht, mit veraltetem kommt 412; Anlegen
    unter vorhandenem Namen mit `conflictBehavior=fail` kommt 409.
-5. Ob die Sammlung als Verknüpfung in „Meine Dateien“ steht (für Punkt 5).
+5. Ob die Sammlung als Verknüpfung in „Meine Dateien“ steht. Vor Abschnitt 5
+   meldet sie „noch nicht eingetragen“, das ist erwartet.
 
-Zum Vergleich einmal mit deinem eigenen Konto durchlaufen lassen: Dann meldet
-die Seite, dass alles auf dem eigenen OneDrive liegt.
+Das Recht zum Schreiben hängt am Ordner `vormerkungen`, nicht am Link, über
+den die App ihn findet. Prüfung 3 zeigt deshalb vor allem, ob die App mit zwei
+Links auskommt. Einmal zusätzlich durchlaufen lassen mit einem Link für
+`vormerkungen`, der für „Jeder mit dem Link“ zum Bearbeiten gilt statt für
+bestimmte Personen. Dann muss ihn die Seite einlösen, und das Protokoll zeigt,
+ob das geht.
+
+**Zweiter Durchgang, Haushalt auf dem anderen OneDrive.** Im ersten Durchgang
+liegen Sammlung und Haushalt beide auf deinem OneDrive. Bei einem zweiten
+Haushalt liegt die Sammlung bei dir, der Haushalt bei ihm. Dafür lädt die
+zweite Person eine Kopie von `Haushalt` auf ihr eigenes OneDrive hoch und
+teilt sie mit dir zum Bearbeiten. Ihren Link trägst du als Freigabelink des
+Haushalts ein und lässt die Seite mit deinem Konto laufen. Die Sammlung liegt
+dann auf deinem eigenen OneDrive, der Haushalt auf einem fremden.
 
 Zum Schluss „Testdateien löschen“, dann das Protokoll durchsehen und kopieren.
 
@@ -78,12 +91,14 @@ OneDrive-Programm von Windows. Für Erfasser teilst du die Test-Sammlung mit
 1. Die zweite Person öffnet auf onedrive.live.com unter „Geteilt“ die
    Sammlung und wählt „Zu ‚Meine Dateien‘ hinzufügen“.
 2. Erscheint der Ordner im Explorer unter OneDrive, mit allen Dateien?
-   Prüfung 5 der Seite meldet jetzt „eingetragen“.
+   Prüfung 5 der Seite, mit ihrem Konto noch einmal ausgeführt, meldet jetzt
+   „eingetragen“.
 3. Du legst eine Datei an, sie legt eine an: Kommen beide beim anderen an,
    und wie schnell?
 4. Beide ändern dieselbe Datei kurz nacheinander: Was macht OneDrive daraus?
-5. Findet das Plugin die Sammlung dort:
-   `python plugins/kochen/scripts/pruefen.py --wurzel "<Pfad im Explorer>"`.
+5. Findet das Plugin die Sammlung dort von selbst: im synchronisierten Ordner
+   `pruefen.py` des Koch-Plugins ohne `--wurzel` aufrufen. Es sucht die
+   Markerdatei ab dem aktuellen Ordner aufwärts.
 6. Nach einem Neustart des Rechners: Ist der Ordner noch da und synchron?
 
 ## 6. Ergebnisse

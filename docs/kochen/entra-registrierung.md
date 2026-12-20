@@ -3,7 +3,7 @@
 Die Koch-App meldet Personen mit ihrem privaten Microsoft-Konto an und liest
 und schreibt über Microsoft Graph, ohne eigenen Server (#85, #92). Dafür
 braucht sie eine Registrierung in Microsoft Entra. Hier steht, wie sie
-angelegt wird. Kennungen, Links und Kontonamen stehen hier nicht (ADR 0002
+angelegt wird. IDs, Links und Kontonamen stehen hier nicht (ADR 0002
 unter `docs/adr/kochen/`): Die Client-ID kommt später in das App-Repo, nicht
 in dieses.
 

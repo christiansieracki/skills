@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graph-Prototyp</title>
-<!-- Zum Wegwerfen (#92). Keine Kennungen, Links oder Namen in dieser Datei:
+<!-- Zum Wegwerfen (#92). Keine IDs, Links oder Namen in dieser Datei:
      Client-ID und Freigabelinks werden auf der Seite eingegeben und bleiben im Browser. -->
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js"></script>
 <style>
@@ -22,8 +22,9 @@
 <h1>Koch-App: Zugriff über Graph</h1>
 <p class="klein">Prototyp zum Wegwerfen (#92). Die Seite prüft der Reihe nach, ob eine App im
 Browser ohne eigenen Server über Microsoft Graph an Rezeptsammlung und Haushalt kommt.
-Jede Prüfung schreibt eine Zeile ins Protokoll. Das Protokoll enthält keine Links, Kennungen
-oder Kontonamen und kann nach dem Durchsehen an #85.</p>
+Jede Prüfung schreibt eine Zeile ins Protokoll. Die Seite schreibt keine Links, IDs oder
+Kontonamen hinein; Fehlermeldungen von Microsoft können aber IDs enthalten. Deshalb vor dem
+Kommentar an #85 durchsehen.</p>
 
 <section>
   <h2>Einstellungen</h2>
@@ -191,11 +192,9 @@ async function oeffneFreigabe(link, pruefung) {
     log(null, pruefung, `Rechte des Links nicht lesbar: ${fehlerText(e)}`);
   }
   await stelleLaufwerkFest();
-  if (istFremd(item)) {
-    log(true, pruefung, "liegt auf einem fremden OneDrive");
-  } else {
-    log(false, pruefung, "liegt auf dem eigenen OneDrive, Prüfung so nicht aussagekräftig: mit dem Konto der zweiten Person anmelden");
-  }
+  log(null, pruefung, istFremd(item)
+    ? "liegt auf einem fremden OneDrive"
+    : "liegt auf dem eigenen OneDrive: sagt nur etwas, wenn der andere Ort fremd ist");
   return item;
 }
 
@@ -227,12 +226,13 @@ async function leseJson(eintrag, pruefung) {
   const adresse = daten["@microsoft.graph.downloadUrl"];
   let inhalt = null;
   if (adresse) {
-    const antwort = await fetch(adresse);
-    if (antwort.ok) {
+    try {
+      const antwort = await fetch(adresse);
+      if (!antwort.ok) throw new GraphFehler(antwort.status, "", "");
       inhalt = JSON.parse(await antwort.text());
       log(true, pruefung, `${eintrag.name} über downloadUrl gelesen`);
-    } else {
-      log(false, pruefung, `${eintrag.name} über downloadUrl: HTTP ${antwort.status}`);
+    } catch (e) {
+      log(false, pruefung, `${eintrag.name} über downloadUrl: ${fehlerText(e)}`);
     }
   } else {
     log(false, pruefung, `${eintrag.name}: keine downloadUrl im Eintrag`);
@@ -310,21 +310,21 @@ async function pruefeVormerkung() {
   if (!ordner) throw new Error("vormerkungen/ fehlt in der Rezeptsammlung");
   try {
     const datei = await schreibe(ordner, `prototyp-${stempel()}.json`);
-    log(true, p, "Datei in vormerkungen/ geschrieben, über den Link der Sammlung");
+    log(true, p, "Datei in vormerkungen/ geschrieben, Ordner nur über den Link der Sammlung gefunden: das Recht kommt von der Freigabe auf vormerkungen/, ein dritter Link ist nicht nötig");
     await leseJson(datei, p);
   } catch (e) {
-    log(false, p, `Schreiben in vormerkungen/ über den Link der Sammlung: ${fehlerText(e)}`);
+    log(false, p, `Schreiben in vormerkungen/, Ordner über den Link der Sammlung gefunden: ${fehlerText(e)}`);
   }
   if (einst.linkVormerkungen) {
     try {
       const eigen = await oeffneFreigabe(einst.linkVormerkungen, p);
       await schreibe(eigen, `prototyp-${stempel()}-eigener-link.json`);
-      log(true, p, "Datei in vormerkungen/ geschrieben, über den eigenen Link von vormerkungen/");
+      log(true, p, "Datei in vormerkungen/ geschrieben, nach Auflösen des eigenen Links von vormerkungen/");
     } catch (e) {
-      log(false, p, `Schreiben über den eigenen Link von vormerkungen/: ${fehlerText(e)}`);
+      log(false, p, `Schreiben nach Auflösen des eigenen Links von vormerkungen/: ${fehlerText(e)}`);
     }
   } else {
-    log(null, p, "kein eigener Link für vormerkungen/ eingetragen, nur der Weg über die Sammlung geprüft");
+    log(null, p, "kein eigener Link für vormerkungen/ eingetragen");
   }
   try {
     await schreibe(sammlung.item, `prototyp-${stempel()}-daneben.json`);
@@ -379,9 +379,10 @@ async function pruefeVerknuepfung() {
   if (!sammlung) await pruefeSammlung();
   const { daten } = await graph("GET", "/me/drive/root/children?$select=name,remoteItem&$top=200");
   const verknuepfungen = daten.value.filter((k) => k.remoteItem);
-  const treffer = verknuepfungen.some((k) => k.remoteItem.id === sammlung.item.id);
+  const gesucht = String(sammlung.item.id).toLowerCase();
+  const treffer = verknuepfungen.some((k) => String(k.remoteItem.id).toLowerCase() === gesucht);
   log(null, p, `${verknuepfungen.length} Verknüpfungen zu fremden Ordnern in „Meine Dateien“`);
-  log(treffer, p, `die Rezeptsammlung ist ${treffer ? "" : "nicht "}als Verknüpfung in „Meine Dateien“ eingetragen`);
+  log(treffer || null, p, `die Rezeptsammlung ist ${treffer ? "" : "noch nicht "}als Verknüpfung in „Meine Dateien“ eingetragen`);
   log(null, p, "ob sie auf den Rechner synchronisiert, zeigt nur der Explorer: siehe Anleitung");
 }
 
