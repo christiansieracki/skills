@@ -15,7 +15,7 @@ import unittest
 from arbeitsordner import (
     FORMATVERSION, HAUSHALT, HAUSHALT_MARKER, QUELLE_BUCH, QUELLE_DOKUMENT, QUELLE_WEBSEITE,
     REZEPT_BUCH, REZEPT_EIGEN, REZEPT_WEBSEITE, SAMMLUNG, SAMMLUNG_MARKER,
-    fuehre_aus, haushalt, inhalt, rezeptsammlung, schreibe, verstoesse,
+    fuehre_aus, haushalt, inhalt, rezeptsammlung, schreibe, schreibe_json, verstoesse,
 )
 
 BUCH = "rezepte/re-010001-kichererbsencurry.md"
@@ -128,6 +128,25 @@ FAELLE_SYNTAX = [
      f"{BUCH}: Zeile 8:"),
     ("ohne Frontmatter", EIGEN, REZEPT_EIGEN, "---\nkennung", "kennung",
      f"{EIGEN}: Frontmatter:"),
+    ("Anführungszeichen nicht geschlossen", EIGEN, REZEPT_EIGEN, "titel: Omas Pfannkuchen",
+     'titel: "Omas Pfannkuchen\\"', f"{EIGEN}: Zeile 3:"),
+    ("leerer Listenpunkt", EIGEN, REZEPT_EIGEN, "gerichtart: [hauptgericht, dessert]",
+     "gerichtart:\n  -\n  - dessert", f"{EIGEN}: gerichtart:"),
+    ("True groß geschrieben", EIGEN, REZEPT_EIGEN, "aufwand: leicht", "aufwand: True",
+     f"{EIGEN}: Zeile"),
+    ("yes", EIGEN, REZEPT_EIGEN, "aufwand: leicht", "aufwand: yes", f"{EIGEN}: Zeile"),
+    ("Zahl mit Exponent", EIGEN, REZEPT_EIGEN, "portionen: 2", "portionen: 2e1",
+     f"{EIGEN}: Zeile"),
+]
+
+# Werte, die genau so gelesen werden müssen, sonst stimmt der Rest der Datei nicht.
+FAELLE_GELESEN = [
+    ("maskiertes Anführungszeichen vor #", EIGEN, REZEPT_EIGEN,
+     "titel: Omas Pfannkuchen", 'titel: "Omas \\"Pfannkuchen\\" #1"'),
+    ("maskiertes Anführungszeichen in der Liste", EIGEN, REZEPT_EIGEN,
+     "  de: [süß]", '  de: ["süß \\", sehr", lecker]'),
+    ("--- mit Leerzeichen dahinter", EIGEN, REZEPT_EIGEN, "grundrezepte: []\n---",
+     "grundrezepte: []\n--- "),
 ]
 
 
@@ -196,6 +215,44 @@ class Verstoesse(unittest.TestCase):
     def test_schreibweise_des_frontmatters(self):
         self.pruefe_faelle(FAELLE_SYNTAX)
 
+    def test_liest_was_yaml_genauso_liest(self):
+        for name, datei, original, vorher, nachher in FAELLE_GELESEN:
+            with self.subTest(name):
+                wurzel = rezeptsammlung(self)
+                verbiege(self, wurzel, datei, original, vorher, nachher)
+
+                lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+
+                self.assertEqual(lauf.returncode, 0, lauf.stdout + lauf.stderr)
+
+    def test_kein_kommentar_hinter_maskiertem_anfuehrungszeichen(self):
+        # Die Meldung zeigt den gelesenen Wert. Endete er beim maskierten
+        # Anführungszeichen, fehlte das #1.
+        wurzel = rezeptsammlung(self)
+        verbiege(self, wurzel, EIGEN, REZEPT_EIGEN, "aufwand: leicht", 'aufwand: "a\\" #1"')
+
+        lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+
+        meldungen = verstoesse(lauf.stdout)
+        self.assertEqual(len(meldungen), 1, lauf.stdout + lauf.stderr)
+        self.assertIn('a" #1', meldungen[0])
+
+    def test_pfade_ausserhalb_ihres_ordners(self):
+        faelle = [
+            ("bild", WEB, REZEPT_WEBSEITE, "bilder: [bilder/re-010002-1.jpg]",
+             "bilder: [sicherungen/re-010002.html]", f"{WEB}: bilder[1]:"),
+            ("sicherung", WEB, REZEPT_WEBSEITE, "sicherung: sicherungen/re-010002.html",
+             "sicherung: bilder/re-010002-1.jpg", f"{WEB}: sicherung:"),
+            ("bild darüber", WEB, REZEPT_WEBSEITE, "bilder: [bilder/re-010002-1.jpg]",
+             "bilder: [bilder/../bilder/re-010002-1.jpg]", f"{WEB}: bilder[1]:"),
+        ]
+        self.pruefe_faelle([(n, d, o, v, a, e) for n, d, o, v, a, e in faelle])
+
+    def test_adresse_einer_webseite_nur_einmal_gemeldet(self):
+        self.pruefe_faelle([("adresse keine Adresse", QWEB, QUELLE_WEBSEITE,
+                             "adresse: https://rezepte.example.com", "adresse: 42",
+                             f"{QWEB}: adresse:")])
+
     def test_doppelte_kennung(self):
         wurzel = rezeptsammlung(self)
         schreibe(wurzel / "rezepte" / "re-010001-kichererbsencurry-kopie.md", REZEPT_BUCH)
@@ -243,6 +300,16 @@ class EinzelneDatei(unittest.TestCase):
         verbiege(self, wurzel, EIGEN, REZEPT_EIGEN, "aufwand: leicht", "aufwand: schwer")
 
         lauf = fuehre_aus("pruefen.py", wurzel / EIGEN)
+
+        meldungen = verstoesse(lauf.stdout)
+        self.assertEqual(len(meldungen), 1, lauf.stdout + lauf.stderr)
+        self.assertTrue(meldungen[0].startswith(f"{EIGEN}: aufwand:"))
+
+    def test_ein_relativer_pfad_gilt_ab_der_wurzel(self):
+        wurzel = rezeptsammlung(self)
+        verbiege(self, wurzel, EIGEN, REZEPT_EIGEN, "aufwand: leicht", "aufwand: schwer")
+
+        lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel, EIGEN, cwd=wurzel.parent)
 
         meldungen = verstoesse(lauf.stdout)
         self.assertEqual(len(meldungen), 1, lauf.stdout + lauf.stderr)
@@ -319,6 +386,16 @@ class Markerdateien(unittest.TestCase):
 
         self.assertNotEqual(lauf.returncode, 0)
         self.assertIn("kein gültiges JSON", lauf.stdout + lauf.stderr)
+
+    def test_beide_markerdateien_in_einem_ordner(self):
+        wurzel = rezeptsammlung(self)
+        schreibe_json(wurzel / HAUSHALT_MARKER, HAUSHALT)
+
+        lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+
+        self.assertEqual(lauf.returncode, 2, lauf.stdout + lauf.stderr)
+        self.assertIn(HAUSHALT_MARKER, lauf.stderr)
+        self.assertIn(SAMMLUNG_MARKER, lauf.stderr)
 
     def test_ohne_markerdatei(self):
         wurzel = rezeptsammlung(self)

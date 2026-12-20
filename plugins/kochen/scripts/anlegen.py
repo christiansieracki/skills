@@ -3,14 +3,16 @@
 
     <python> anlegen.py rezeptsammlung --wurzel ~/OneDrive/Kochen/Rezeptsammlung
     <python> anlegen.py haushalt --wurzel ~/OneDrive/Kochen/Haushalt \\
-        --name "Familie Beispiel" --person "Anna=anna@example.com" --person Ben
+        --name "Haushalt Beispiel" --person "Anna=anna@example.com" --person Ben
 
 Ohne `--wurzel` nimmt das Skript den Ordner, in dem es aufgerufen wird, oder
 den nächsten darüber, der schon die Markerdatei trägt.
 
 Vorhandene Dateien werden nie überschrieben. Das Skript kann also gefahrlos ein
-zweites Mal laufen, wenn nachträglich ein Ordner fehlt. Trägt eine vorhandene
-Markerdatei eine neuere Formatversion, als das Plugin kennt, schreibt es nichts.
+zweites Mal laufen, wenn nachträglich ein Ordner fehlt. Es schreibt nichts,
+wenn eine vorhandene Markerdatei eine neuere oder keine lesbare Formatversion
+trägt, und nichts in einen Ordner, der schon die Markerdatei der anderen Art
+hat: Rezeptsammlung und Haushalt liegen getrennt (ADR 0003).
 """
 
 from __future__ import annotations
@@ -21,14 +23,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
-    FORMATVERSION, HAUSHALT_MARKER, SAMMLUNG_MARKER, Abbruch, konsole_vorbereiten,
-    lies_marker, pruefe_formatversion, schreibe_json, suche_wurzel,
+    FORMATVERSION, HAUSHALT_MARKER, SAMMLUNG_MARKER, WOCHE, Abbruch,
+    konsole_vorbereiten, lies_marker, pruefe_formatversion, schreibe_json,
+    suche_wurzel,
 )
 
 SAMMLUNG_ORDNER = ["rezepte", "quellen", "bilder", "sicherungen", "index", "vormerkungen"]
 HAUSHALT_ORDNER = ["speiseplan", "kochprotokoll"]
 
-WOCHE = ["mo", "di", "mi", "do", "fr", "sa", "so"]
 GRUNDVORRAT = ["Salz", "Pfeffer", "Öl"]
 
 SAMMLUNG_README = """\
@@ -57,13 +59,13 @@ seiner Quelle. Korrigiert wird nur die Erschließung im Kopf der Datei.
 HAUSHALT_README = """\
 # Haushalt
 
-Die Daten eines Haushalts: Speiseplan, Kochprotokoll und Einkaufsliste. Sie
-gehören diesem Haushalt allein, andere Haushalte sehen sie nicht.
+Die Daten eines Haushalts. Sie gehören diesem Haushalt allein, andere
+Haushalte sehen sie nicht.
 
 | Ordner | Inhalt |
 |---|---|
 | `speiseplan/` | Eine Datei je Tag mit den geplanten Mahlzeiten. |
-| `kochprotokoll/` | Eine Datei je Mal, das ein Rezept gekocht wurde, mit Bewertung. |
+| `kochprotokoll/` | Eine Datei je Mal, das ein Rezept gekocht wurde, wenn jemand will mit Bewertung. |
 
 `haushalt.json` ist die Markerdatei. Darin stehen die Personen, die
 Mahlzeiten mit ihrer Personenzahl und der Grundvorrat. Bitte nicht verschieben
@@ -77,13 +79,29 @@ def wurzel_fuer(marker: str, vorgabe: Path | None) -> Path:
     return suche_wurzel(marker) or Path.cwd().resolve()
 
 
-def vorhandener_marker(pfad: Path) -> dict | None:
-    """Der Inhalt einer schon vorhandenen Markerdatei, nach der Formatversion geprüft."""
-    if not pfad.is_file():
-        return None
-    daten = lies_marker(pfad)
-    pruefe_formatversion(daten, pfad)
-    return daten
+def darf_schreiben(wurzel: Path, marker_name: str) -> None:
+    """Bricht ab, bevor etwas geschrieben ist, wenn der Ordner das nicht zulässt."""
+    fremd = HAUSHALT_MARKER if marker_name == SAMMLUNG_MARKER else SAMMLUNG_MARKER
+    if (wurzel / fremd).is_file():
+        raise Abbruch(
+            f"In {wurzel} liegt schon {fremd}. Rezeptsammlung und Haushalt gehören "
+            f"in getrennte Ordner, deshalb legt das Skript hier nichts an."
+        )
+    pfad = wurzel / marker_name
+    if pfad.is_file():
+        pruefe_formatversion(lies_marker(pfad), pfad, schreiben=True)
+
+
+def pruefe_personen(personen: list[dict]) -> str | None:
+    """Was an den Personen aus --person nicht stimmt, oder None."""
+    if not personen:
+        return "Ein Haushalt braucht mindestens eine Person: --person Name oder --person Name=Konto"
+    for feld, was in (("name", "Name"), ("konto", "Konto")):
+        werte = [p[feld] for p in personen if p[feld]]
+        doppelt = sorted({w for w in werte if werte.count(w) > 1})
+        if doppelt:
+            return f"--person nennt {was} {', '.join(doppelt)} mehr als einmal"
+    return None
 
 
 def lege_an(wurzel: Path, marker_name: str, marker: dict, ordner: list[str],
@@ -140,23 +158,27 @@ def main() -> int:
         marker = {"formatversion": FORMATVERSION, "name": a.name, "erfasser": []}
     else:
         marker_name, ordner, readme = HAUSHALT_MARKER, HAUSHALT_ORDNER, HAUSHALT_README
-        personen = a.person
         marker = {
             "formatversion": FORMATVERSION,
             "name": a.name,
-            "personen": personen,
+            "personen": a.person,
             "mahlzeiten": [{"kennung": "abend", "name": "Abendessen",
-                            "personen": max(len(personen), 1), "tage": list(WOCHE)}],
+                            "personen": len(a.person), "tage": list(WOCHE)}],
             "grundvorrat": list(GRUNDVORRAT),
         }
 
     wurzel = wurzel_fuer(marker_name, a.wurzel)
     try:
-        vorhandener_marker(wurzel / marker_name)
-        angelegt, da = lege_an(wurzel, marker_name, marker, ordner, readme)
+        darf_schreiben(wurzel, marker_name)
     except Abbruch as grund:
         print(grund, file=sys.stderr)
         return 2
+    # Die Personen braucht nur ein Haushalt, dessen Markerdatei noch fehlt.
+    if a.art == "haushalt" and not (wurzel / marker_name).is_file():
+        fehler = pruefe_personen(a.person)
+        if fehler:
+            ap.error(fehler)
+    angelegt, da = lege_an(wurzel, marker_name, marker, ordner, readme)
 
     print(f"Wurzel: {wurzel}\n")
     for name in angelegt:

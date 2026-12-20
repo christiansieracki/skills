@@ -31,8 +31,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
     AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, HAUSHALT_MARKER, QUELLE_PREFIX,
     QUELLENARTEN, REZEPT_PREFIX, SAMMLUNG_MARKER, WOCHE, Abbruch,
-    FrontmatterFehler, konsole_vorbereiten, lies_frontmatter, lies_marker,
-    pruefe_formatversion,
+    FrontmatterFehler, kennung_am_dateinamen, konsole_vorbereiten,
+    lies_frontmatter, lies_marker, pruefe_formatversion, pruefe_getrennt,
+    suche_wurzel, zerlege_kennung,
 )
 
 REZEPT_FELDER = {
@@ -54,13 +55,8 @@ NUMMER = re.compile(r"\d{2}")
 DATUM = re.compile(r"\d{4}-\d{2}-\d{2}")
 ADRESSE = re.compile(r"https?://\S+")
 MAHLZEIT = re.compile(r"[a-z][a-z0-9-]*")
-KENNUNG_IM_NAMEN = re.compile(r"(re|qu)-\d{6}")
 
 FEHLT = "fehlt"
-
-
-def kennung_muster(prefix: str) -> re.Pattern:
-    return re.compile(rf"{prefix}-\d{{6}}")
 
 
 def ganzzahl(wert) -> bool:
@@ -138,11 +134,24 @@ class Pruefung:
             if feld not in erlaubt:
                 self.melde(datei, vorn + feld, "kennt das Datenmodell nicht")
 
-    def datei_da(self, datei: str, feld: str, pfad) -> None:
+    def datei_da(self, datei: str, feld: str, pfad, ordner: str) -> None:
+        """Ein Pfad relativ zur Wurzel, der unter `ordner` auf eine vorhandene Datei zeigt."""
         if not text(pfad):
             self.melde(datei, feld, f"muss ein Pfad sein, steht da: {zeige(pfad)}")
+        elif Path(pfad).parts[:1] != (ordner,) or ".." in Path(pfad).parts:
+            self.melde(datei, feld, f"{pfad} muss unter {ordner}/ liegen, etwa {ordner}/name")
         elif not (self.wurzel / pfad).is_file():
             self.melde(datei, feld, f"die Datei {pfad} gibt es nicht")
+
+    def adresse(self, datei: str, fm: dict, pflicht_bei: str | None) -> None:
+        """`adresse`, Pflicht mit der Erklaerung `pflicht_bei`, sonst wahlweise."""
+        adresse = fm.get("adresse")
+        if adresse is None:
+            if pflicht_bei:
+                self.melde(datei, "adresse", f"{FEHLT} {pflicht_bei}")
+        elif not (isinstance(adresse, str) and ADRESSE.fullmatch(adresse)):
+            self.melde(datei, "adresse", f"muss mit http:// oder https:// beginnen, "
+                                         f"steht da: {zeige(adresse)}")
 
 
 @dataclass
@@ -162,7 +171,7 @@ def pruefe_kennung(p: Pruefung, datei: str, fm: dict, prefix: str) -> str | None
     name = Path(datei).name
     if kennung is None:
         p.melde(datei, "kennung", FEHLT)
-    elif not isinstance(kennung, str) or not kennung_muster(prefix).fullmatch(kennung):
+    elif (zerlege_kennung(kennung) or ("",))[0] != prefix:
         p.melde(datei, "kennung", f"muss die Form {prefix}-010001 haben, steht da: {zeige(kennung)}")
     elif not (name == f"{kennung}.md" or name.startswith(f"{kennung}-")):
         p.melde(datei, "kennung", f"{kennung} passt nicht zum Dateinamen, der muss mit "
@@ -184,9 +193,9 @@ def pruefe_erfassung(p: Pruefung, datei: str, fm: dict, kennung: str | None,
         p.melde(datei, "erfasser", f"muss eine zweistellige Nummer sein, steht da: {zeige(erfasser)}")
     elif erfasser not in sammlung.erfasser:
         p.melde(datei, "erfasser", f"{erfasser} steht nicht unter erfasser in {SAMMLUNG_MARKER}")
-    elif kennung and kennung[3:5] != erfasser:
+    elif kennung and zerlege_kennung(kennung)[1] != erfasser:
         p.melde(datei, "erfasser", f"{erfasser} passt nicht zur Kennung {kennung}, "
-                                   f"die trägt die Nummer {kennung[3:5]}")
+                                   f"die trägt die Nummer {zerlege_kennung(kennung)[1]}")
 
     erfasst = fm.get("erfasst")
     if erfasst is None:
@@ -277,7 +286,7 @@ def pruefe_zutaten(p: Pruefung, datei: str, fm: dict) -> None:
                                                 f"steht da: {zeige(einheit)}")
 
 
-def pruefe_herkunft(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> None:
+def pruefe_quellenangaben(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> None:
     """quelle, und je nach Art der Quelle seite oder adresse und sicherung."""
     quelle = fm.get("quelle")
     art = None
@@ -289,7 +298,7 @@ def pruefe_herkunft(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> No
         p.melde(datei, "quelle", f"{zeige(quelle)} ist weder eine Quelle unter quellen/ noch {EIGEN}")
     else:
         art = sammlung.quellen[quelle].get("art")
-    if art not in QUELLENARTEN | {EIGEN}:
+    if art not in [*QUELLENARTEN, EIGEN]:
         return
 
     gefordert = {"buch": {"seite"}, "dokument": {"seite"},
@@ -305,12 +314,10 @@ def pruefe_herkunft(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> No
     if "seite" in gefordert and seite is not None and not (
             (ganzzahl(seite) and seite > 0) or text(seite)):
         p.melde(datei, "seite", f"muss eine Seitenzahl sein, steht da: {zeige(seite)}")
-    adresse = fm.get("adresse")
-    if "adresse" in gefordert and adresse is not None and not (
-            isinstance(adresse, str) and ADRESSE.fullmatch(adresse)):
-        p.melde(datei, "adresse", f"muss mit http:// oder https:// beginnen, steht da: {zeige(adresse)}")
+    if "adresse" in gefordert and fm.get("adresse") is not None:
+        p.adresse(datei, fm, pflicht_bei=None)
     if "sicherung" in gefordert and fm.get("sicherung") is not None:
-        p.datei_da(datei, "sicherung", fm["sicherung"])
+        p.datei_da(datei, "sicherung", fm["sicherung"], "sicherungen")
 
 
 def pruefe_rezept(p: Pruefung, datei: str, fm: dict, rumpf: str, sammlung: Sammlung) -> None:
@@ -318,7 +325,7 @@ def pruefe_rezept(p: Pruefung, datei: str, fm: dict, rumpf: str, sammlung: Samml
     kennung = pruefe_kennung(p, datei, fm, REZEPT_PREFIX)
     p.pflichttext(datei, fm, "titel")
     pruefe_sprache(p, datei, fm, pflicht=True)
-    pruefe_herkunft(p, datei, fm, sammlung)
+    pruefe_quellenangaben(p, datei, fm, sammlung)
     p.ganze_zahl(datei, fm, "portionen", pflicht=True)
 
     bilder = fm.get("bilder")
@@ -327,7 +334,7 @@ def pruefe_rezept(p: Pruefung, datei: str, fm: dict, rumpf: str, sammlung: Samml
             p.melde(datei, "bilder", f"muss eine Liste sein, steht da: {zeige(bilder)}")
         else:
             for i, bild in enumerate(bilder, start=1):
-                p.datei_da(datei, f"bilder[{i}]", bild)
+                p.datei_da(datei, f"bilder[{i}]", bild, "bilder")
 
     pruefe_erfassung(p, datei, fm, kennung, sammlung)
     pruefe_paare(p, datei, fm, "kueche")
@@ -381,7 +388,7 @@ def pruefe_quelle(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> None
     if art is None:
         p.melde(datei, "art", FEHLT)
     elif art not in QUELLENARTEN:
-        p.melde(datei, "art", f"muss eine von {', '.join(sorted(QUELLENARTEN))} sein, steht da: {zeige(art)}")
+        p.melde(datei, "art", f"muss eine von {', '.join(QUELLENARTEN)} sein, steht da: {zeige(art)}")
         art = None
     p.pflichttext(datei, fm, "titel")
     if art == "buch":
@@ -394,7 +401,7 @@ def pruefe_quelle(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> None
     for feld, arten in nicht_bei.items():
         if art in arten and feld in fm:
             p.melde(datei, feld, f"gehört nicht in eine Quelle der Art {art}")
-        elif feld != "isbn":
+        elif feld in ("verlag", "standort"):
             p.kanntext(datei, fm, feld)
 
     isbn = fm.get("isbn")
@@ -404,16 +411,12 @@ def pruefe_quelle(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> None
         elif not isbn_gueltig(isbn):
             p.melde(datei, "isbn", f"{isbn} ist keine gültige ISBN, die Prüfziffer stimmt nicht")
 
-    if art == "webseite":
-        adresse = fm.get("adresse")
-        if adresse is None:
-            p.melde(datei, "adresse", f"{FEHLT} bei einer Webseite")
-        elif not (isinstance(adresse, str) and ADRESSE.fullmatch(adresse)):
-            p.melde(datei, "adresse", f"muss mit http:// oder https:// beginnen, steht da: {zeige(adresse)}")
+    if art not in nicht_bei["adresse"]:
+        p.adresse(datei, fm, pflicht_bei="bei einer Webseite" if art == "webseite" else None)
 
     pruefe_sprache(p, datei, fm, pflicht=False)
     if "cover" in fm:
-        p.datei_da(datei, "cover", fm["cover"])
+        p.datei_da(datei, "cover", fm["cover"], "bilder")
     pruefe_erfassung(p, datei, fm, kennung, sammlung)
 
 
@@ -540,14 +543,6 @@ def pruefe_haushalt_marker(p: Pruefung, daten: dict) -> None:
 # Ablauf
 # --------------------------------------------------------------------------
 
-def finde_wurzel(start: Path) -> Path | None:
-    p = start.resolve()
-    for kandidat in [p, *p.parents]:
-        if (kandidat / SAMMLUNG_MARKER).is_file() or (kandidat / HAUSHALT_MARKER).is_file():
-            return kandidat
-    return None
-
-
 def lies_dateien(p: Pruefung, ordner: str) -> dict[str, tuple[dict, str] | None]:
     """Jede .md-Datei unter `ordner`, gelesen; None für eine, deren Frontmatter nicht lesbar ist."""
     ergebnis: dict[str, tuple[dict, str] | None] = {}
@@ -574,9 +569,9 @@ def kennungen(dateien: dict[str, tuple[dict, str] | None]) -> dict[str, dict]:
     ergebnis: dict[str, dict] = {}
     for datei, gelesen in dateien.items():
         fm = gelesen[0] if gelesen else {}
-        m = KENNUNG_IM_NAMEN.match(Path(datei).name)
-        if m:
-            ergebnis.setdefault(m.group(0), fm)
+        am_namen = kennung_am_dateinamen(Path(datei).name)
+        if am_namen:
+            ergebnis.setdefault(am_namen, fm)
         if isinstance(fm.get("kennung"), str):
             ergebnis.setdefault(fm["kennung"], fm)
     return ergebnis
@@ -629,7 +624,7 @@ def main() -> int:
             return 2
     else:
         start = a.dateien[0].resolve().parent if a.dateien else Path.cwd()
-        wurzel = finde_wurzel(start)
+        wurzel = suche_wurzel(SAMMLUNG_MARKER, HAUSHALT_MARKER, start=start)
         if wurzel is None:
             print(f"Keine {SAMMLUNG_MARKER} und keine {HAUSHALT_MARKER} gefunden. Das Skript "
                   f"in der Rezeptsammlung oder im Haushalt starten oder den Pfad mit --wurzel "
@@ -640,6 +635,10 @@ def main() -> int:
     if a.dateien:
         nur = set()
         for pfad in a.dateien:
+            # Mit --wurzel gilt ein relativer Pfad ab der Wurzel, wie
+            # pruefen.py ihn auch ausgibt.
+            if a.wurzel is not None and not pfad.is_absolute():
+                pfad = wurzel / pfad
             pfad = pfad.resolve()
             try:
                 datei = pfad.relative_to(wurzel).as_posix()
@@ -654,9 +653,10 @@ def main() -> int:
 
     p = Pruefung(wurzel)
     try:
+        pruefe_getrennt(wurzel)
         if (wurzel / SAMMLUNG_MARKER).is_file():
             marker = lies_marker(wurzel / SAMMLUNG_MARKER)
-            pruefe_formatversion(marker, wurzel / SAMMLUNG_MARKER)
+            pruefe_formatversion(marker, wurzel / SAMMLUNG_MARKER, schreiben=False)
             anzahl_rezepte, anzahl_quellen = pruefe_sammlung(p, marker, nur)
             print(f"Rezeptsammlung: {wurzel}")
             print(f"Geprüft: {anzahl(anzahl_rezepte, 'Rezept', 'Rezepte')}, "
@@ -667,7 +667,7 @@ def main() -> int:
                       f"zu prüfen.", file=sys.stderr)
                 return 2
             marker = lies_marker(wurzel / HAUSHALT_MARKER)
-            pruefe_formatversion(marker, wurzel / HAUSHALT_MARKER)
+            pruefe_formatversion(marker, wurzel / HAUSHALT_MARKER, schreiben=False)
             pruefe_haushalt_marker(p, marker)
             print(f"Haushalt: {wurzel}")
     except Abbruch as grund:

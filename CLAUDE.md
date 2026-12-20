@@ -23,9 +23,10 @@ See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context, but no `GLOSSARY.md` (or `CONTEXT.md`) at the repo root: the
-glossary is `plugins/volleyball/referenzen/start/glossary.md`, decisions are in
-`docs/adr/`. See `docs/agents/domain.md`.
+Two domains, no `GLOSSARY.md` (or `CONTEXT.md`) at the repo root. Volleyball:
+glossary `plugins/volleyball/referenzen/start/glossary.md`, decisions in
+`docs/adr/`. Kochen: glossary `plugins/kochen/referenzen/glossary.md`,
+decisions in `docs/adr/kochen/`. See `docs/agents/domain.md`.
 
 ### Open points
 

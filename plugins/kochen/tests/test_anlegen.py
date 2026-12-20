@@ -66,13 +66,13 @@ class HaushaltAnlegen(unittest.TestCase):
         wurzel = leerer_ordner(self) / "Haushalt"
 
         lauf = fuehre_aus("anlegen.py", "haushalt", "--wurzel", wurzel,
-                          "--name", "Familie Beispiel",
+                          "--name", "Haushalt Beispiel",
                           "--person", "Anna=anna@example.com", "--person", "Ben")
 
         self.assertEqual(lauf.returncode, 0, lauf.stderr)
         marker = json.loads((wurzel / HAUSHALT_MARKER).read_text(encoding="utf-8"))
         self.assertEqual(marker["formatversion"], FORMATVERSION)
-        self.assertEqual(marker["name"], "Familie Beispiel")
+        self.assertEqual(marker["name"], "Haushalt Beispiel")
         self.assertEqual(marker["personen"], [
             {"name": "Anna", "konto": "anna@example.com"},
             {"name": "Ben", "konto": None},
@@ -84,6 +84,21 @@ class HaushaltAnlegen(unittest.TestCase):
         self.assertIn("Salz", marker["grundvorrat"])
         for ordner in ("speiseplan", "kochprotokoll"):
             self.assertTrue((wurzel / ordner).is_dir(), ordner)
+
+    def test_ohne_person_oder_mit_doppelter_person_schreibt_es_nichts(self):
+        for name, personen in (("ohne Person", []),
+                               ("Name doppelt", ["--person", "Anna", "--person", "Anna=a@b.de"]),
+                               ("Konto doppelt", ["--person", "Anna=a@b.de",
+                                                  "--person", "Ben=a@b.de"])):
+            with self.subTest(name):
+                ordner = leerer_ordner(self)
+
+                lauf = fuehre_aus("anlegen.py", "haushalt", "--wurzel", ordner / "Haushalt",
+                                  *personen)
+
+                self.assertNotEqual(lauf.returncode, 0)
+                self.assertEqual(list(ordner.iterdir()), [])
+                self.assertIn("--person", lauf.stderr)
 
     def test_der_angelegte_haushalt_besteht_die_pruefung(self):
         wurzel = leerer_ordner(self) / "Haushalt"
@@ -114,6 +129,38 @@ class NeuereFormatversion(unittest.TestCase):
                 self.assertIn("Plugin aktualisieren", lauf.stderr)
                 self.assertIn("/plugin update kochen@christiansieracki-skills",
                               lauf.stderr)
+
+    def test_schreibt_nichts_wenn_die_formatversion_nicht_lesbar_ist(self):
+        for name, marker in (("als Text", {"formatversion": "2"}), ("fehlt", {}),
+                             ("kein JSON", None)):
+            with self.subTest(name):
+                wurzel = leerer_ordner(self) / "Rezeptsammlung"
+                wurzel.mkdir()
+                (wurzel / SAMMLUNG_MARKER).write_text(
+                    "{ kaputt" if marker is None else json.dumps(marker), encoding="utf-8")
+
+                lauf = fuehre_aus("anlegen.py", "rezeptsammlung", "--wurzel", wurzel)
+
+                self.assertNotEqual(lauf.returncode, 0)
+                self.assertEqual([p.name for p in wurzel.iterdir()], [SAMMLUNG_MARKER])
+
+
+class GetrennteDatenorte(unittest.TestCase):
+
+    def test_legt_keine_rezeptsammlung_in_einem_haushalt_an_und_umgekehrt(self):
+        for art, fremder_marker, mehr in (("rezeptsammlung", HAUSHALT_MARKER, []),
+                                          ("haushalt", SAMMLUNG_MARKER, ["--person", "Anna"])):
+            with self.subTest(art):
+                wurzel = leerer_ordner(self) / "Ordner"
+                wurzel.mkdir()
+                (wurzel / fremder_marker).write_text(
+                    json.dumps({"formatversion": FORMATVERSION}), encoding="utf-8")
+
+                lauf = fuehre_aus("anlegen.py", art, "--wurzel", wurzel, *mehr)
+
+                self.assertNotEqual(lauf.returncode, 0)
+                self.assertEqual([p.name for p in wurzel.iterdir()], [fremder_marker])
+                self.assertIn(fremder_marker, lauf.stderr)
 
 
 if __name__ == "__main__":

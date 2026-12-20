@@ -81,7 +81,7 @@ Ein Feld, das hier nicht steht, ist ein Verstoß. So fällt ein Tippfehler wie
 ```json
 {
   "formatversion": 1,
-  "name": "Familie Beispiel",
+  "name": "Haushalt Beispiel",
   "personen": [
     { "name": "Anna", "konto": "anna@example.com" },
     { "name": "Ben", "konto": null }
@@ -110,9 +110,14 @@ Ein Feld, das hier nicht steht, ist ein Verstoß. So fällt ein Tippfehler wie
 | `mahlzeiten[].tage` | ja | an welchen Wochentagen es sie gibt: `mo di mi do fr sa so`, jeder höchstens einmal |
 | `grundvorrat` | ja | Zutaten, die immer im Haus sind, mit ihrem deutschen Namen wie in der normalisierten Zutatenliste; jede höchstens einmal. Darf leer sein. |
 
-`anlegen.py haushalt` legt eine Mahlzeit `abend` an jedem Tag an, mit so vielen
-Personen, wie es nennt, und den Grundvorrat Salz, Pfeffer, Öl. Alles Weitere
-trägt man in der Datei nach.
+`anlegen.py haushalt` braucht mindestens eine Person und lehnt einen Namen oder
+ein Konto ab, das zweimal kommt. Es legt eine Mahlzeit `abend` an jedem Tag an,
+mit so vielen Personen, wie es nennt, und den Grundvorrat Salz, Pfeffer, Öl.
+Alles Weitere trägt man in der Datei nach.
+
+Rezeptsammlung und Haushalt liegen in getrennten Ordnern. `anlegen.py` legt
+keine Markerdatei neben die der anderen Art, und `pruefen.py` prüft einen
+Ordner mit beiden nicht.
 
 ## Kennung
 
@@ -129,6 +134,7 @@ importieren, nie dieselbe Kennung.
 
 Eine vergebene Kennung ändert sich nie. Der Dateiname beginnt mit ihr, danach
 folgt ein lesbarer Teil aus dem Titel: `rezepte/re-010001-kichererbsencurry.md`.
+Ohne lesbaren Teil, `re-010001.md`, geht es auch.
 Das Feld `erfasser` einer Datei ist dieselbe Nummer, die in ihrer Kennung
 steht, und steht unter `erfasser` in `rezeptsammlung.json`.
 
@@ -148,9 +154,16 @@ Rezepte und Quellen sind Markdown mit Frontmatter in YAML zwischen zwei Zeilen
 Text in Anführungszeichen, wenn er mit einem Sonderzeichen wie `[`, `{`, `&`,
 `*`, `!`, `|`, `>` beginnt, `: ` enthält oder eine Zahl ist, die Text bleiben
 soll: Erfassernummer `"01"`, ISBN `"9783161484100"`, ein Titel `"1984"`.
-Mehrzeilige Werte mit `|` oder `>`, Tabulatoren und `{…}` gibt es nicht.
-`pruefen.py` meldet sie mit der Zeilennummer, statt sie anders zu lesen, als
-YAML sie meint.
+Ebenso alles, was YAML ohne Anführungszeichen nicht als Text liest: `yes`,
+`no`, `on`, `off`, `True`, `NULL`, `1e3`, `+5`, `0x1F`. Im Text in
+Anführungszeichen maskiert `\"` ein Anführungszeichen und `\\` einen
+Backslash. Mehrzeilige Werte mit `|` oder `>`, Tabulatoren und `{…}` gibt es
+nicht. `pruefen.py` meldet all das mit der Zeilennummer, statt es anders zu
+lesen, als YAML es meint.
+
+Ein Datum wie `erfasst: 2026-12-20` steht ohne Anführungszeichen. Das Plugin
+liest es als Text, eine YAML-Bibliothek wie die der App als Datum; beide
+meinen denselben Tag.
 
 ## Das Rezept
 
@@ -158,8 +171,8 @@ Eine Datei je Rezept unter `rezepte/`. Unter dem Frontmatter steht der
 **Rezepttext**: die wortgetreue Abschrift aus der Quelle, in ihrer Sprache, mit
 ihren Mengen und Einheiten, auch Cups und Unzen. Er wird nach dem Import nie
 verändert, auch nicht für einen Tippfehler (ADR 0001). Alles, was dazukommt,
-steht im Frontmatter: die Herkunft und die **Erschließung**, die korrigiert
-werden darf.
+steht im Frontmatter: die Angaben zur Quelle und die **Erschließung**, die
+korrigiert werden darf.
 
 ```markdown
 ---
@@ -200,7 +213,7 @@ grundrezepte: [re-010007]
 Die Zwiebel fein hacken …
 ```
 
-### Herkunft
+### Angaben zur Quelle
 
 | Feld | Pflicht | Inhalt |
 |---|---|---|
@@ -208,9 +221,9 @@ Die Zwiebel fein hacken …
 | `titel` | ja | wie in der Quelle |
 | `sprache` | ja | Sprache des Rezepttexts als Kürzel: `de`, `en`, … |
 | `quelle` | ja | Kennung einer Quelle unter `quellen/`, oder `eigen` für ein Rezept aus dem Kopf eines Erfassers |
-| `seite` | bei Buch und Dokument | Seite in der Quelle, `112` oder `"112-113"` über zwei Seiten |
+| `seite` | bei Buch und Dokument | Seite, wie sie in der Quelle steht: `112`, über zwei Seiten `"112-113"`, auch `"xii"` |
 | `adresse` | bei Webseite | die Adresse genau dieses Rezepts, mit `http://` oder `https://` |
-| `sicherung` | bei Webseite | Pfad zur Sicherungskopie der Seite, etwa `sicherungen/re-010002.html` |
+| `sicherung` | bei Webseite | Pfad unter `sicherungen/` zur Sicherungskopie der Seite, etwa `sicherungen/re-010002.html` |
 | `portionen` | ja | für wie viele Portionen das Rezept gerechnet ist, ganze Zahl ab 1 |
 | `bilder` | nein | Pfade unter `bilder/`, alle Bilder der Quelle zu diesem Rezept |
 | `erfasser` | ja | Erfassernummer als Text, `"01"` |
@@ -218,13 +231,13 @@ Die Zwiebel fein hacken …
 
 Welche der Felder `seite`, `adresse` und `sicherung` dastehen, folgt aus der
 Art der Quelle; die anderen stehen nicht da. Bei `quelle: eigen` steht keines.
-Alle Pfade sind relativ zur Wurzel der Rezeptsammlung, und die Datei muss da
-sein.
+Alle Pfade sind relativ zur Wurzel der Rezeptsammlung, liegen in ihrem Ordner,
+ohne `..`, und die Datei muss da sein.
 
 ### Erschließung
 
 Zweisprachig, damit die Suche auf Deutsch und Englisch Rezepte beider
-Sprachen findet. Sie beschreibt das Rezept, sie übersetzt es nicht.
+Sprachen findet. Der Rezepttext bleibt dabei, wie er ist.
 
 | Feld | Pflicht | Inhalt |
 |---|---|---|
@@ -324,6 +337,6 @@ aufwärts.
 | Skript | Was es tut |
 |---|---|
 | `anlegen.py rezeptsammlung` | legt Markerdatei, README und Ordner einer Rezeptsammlung an, soweit sie fehlen |
-| `anlegen.py haushalt --name … --person Anna=anna@example.com --person Ben` | dasselbe für einen Haushalt; `--person` beliebig oft, mit `=Konto` oder ohne |
+| `anlegen.py haushalt --name … --person Anna=anna@example.com --person Ben` | dasselbe für einen Haushalt; `--person` mindestens einmal, mit `=Konto` oder ohne |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |

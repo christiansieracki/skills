@@ -24,44 +24,40 @@ HAUSHALT_MARKER = "haushalt.json"
 AKTUALISIEREN = "/plugin update kochen@christiansieracki-skills"
 
 # --------------------------------------------------------------------------
-# Kontrollierte Werte, wie DATENMODELL.md sie nennt, je mit Deutsch und Englisch
+# Kontrollierte Werte. Die Namen auf Deutsch und Englisch stehen in
+# DATENMODELL.md, hier nur, was erlaubt ist, in der Reihenfolge der Tabelle.
 # --------------------------------------------------------------------------
 
-GERICHTARTEN = {
-    "hauptgericht": ("Hauptgericht", "main course"),
-    "beilage": ("Beilage", "side dish"),
-    "vorspeise": ("Vorspeise", "starter"),
-    "suppe": ("Suppe", "soup"),
-    "salat": ("Salat", "salad"),
-    "dessert": ("Dessert", "dessert"),
-    "gebaeck": ("Gebäck", "baking"),
-    "fruehstueck": ("Frühstück", "breakfast"),
-    "snack": ("Snack", "snack"),
-    "getraenk": ("Getränk", "drink"),
-    "grundrezept": ("Grundrezept", "basic recipe"),
-}
-
-AUFWAND = {
-    "leicht": ("leicht", "easy"),
-    "mittel": ("mittel", "medium"),
-    "aufwendig": ("aufwendig", "involved"),
-}
-
-EINHEITEN = {
-    "g": ("g", "g"),
-    "ml": ("ml", "ml"),
-    "stueck": ("Stück", "piece"),
-}
-
-QUELLENARTEN = {"buch", "webseite", "dokument"}
+GERICHTARTEN = ["hauptgericht", "beilage", "vorspeise", "suppe", "salat", "dessert",
+                "gebaeck", "fruehstueck", "snack", "getraenk", "grundrezept"]
+AUFWAND = ["leicht", "mittel", "aufwendig"]
+EINHEITEN = ["g", "ml", "stueck"]
+QUELLENARTEN = ["buch", "webseite", "dokument"]
 
 # Ein Rezept aus dem Kopf eines Erfassers hat keine Quelle im Ordner quellen/.
 EIGEN = "eigen"
 
 WOCHE = ["mo", "di", "mi", "do", "fr", "sa", "so"]
 
+# --------------------------------------------------------------------------
+# Kennung: Präfix, zwei Ziffern Erfassernummer, vier Ziffern laufend
+# --------------------------------------------------------------------------
+
 REZEPT_PREFIX = "re"
 QUELLE_PREFIX = "qu"
+KENNUNG = re.compile(rf"(?P<prefix>{REZEPT_PREFIX}|{QUELLE_PREFIX})-(?P<erfasser>\d{{2}})\d{{4}}")
+
+
+def zerlege_kennung(text) -> tuple[str, str] | None:
+    """(Präfix, Erfassernummer) einer gültigen Kennung, sonst None."""
+    m = KENNUNG.fullmatch(text) if isinstance(text, str) else None
+    return (m.group("prefix"), m.group("erfasser")) if m else None
+
+
+def kennung_am_dateinamen(name: str) -> str | None:
+    """Die Kennung, mit der ein Dateiname beginnt, oder None."""
+    m = KENNUNG.match(name)
+    return m.group(0) if m else None
 
 
 # --------------------------------------------------------------------------
@@ -89,17 +85,26 @@ class Abbruch(Exception):
     """Ein Grund, nichts zu tun, im Klartext für den Erfasser."""
 
 
-def suche_wurzel(marker: str, start: Path | None = None) -> Path | None:
-    """Sucht ab `start` aufwärts nach dem Ordner, in dem `marker` liegt.
+def suche_wurzel(*marker: str, start: Path | None = None) -> Path | None:
+    """Sucht ab `start` aufwärts den nächsten Ordner, in dem einer der `marker` liegt.
 
     Damit ist egal, wie der Ordner heißt und wo OneDrive ihn auf dem Rechner
     ablegt, solange die Markerdatei mitwandert.
     """
     p = (start or Path.cwd()).resolve()
     for kandidat in [p, *p.parents]:
-        if (kandidat / marker).is_file():
+        if any((kandidat / name).is_file() for name in marker):
             return kandidat
     return None
+
+
+def pruefe_getrennt(wurzel: Path) -> None:
+    """Bricht ab, wenn in einem Ordner beide Markerdateien liegen (ADR 0003)."""
+    if (wurzel / SAMMLUNG_MARKER).is_file() and (wurzel / HAUSHALT_MARKER).is_file():
+        raise Abbruch(
+            f"In {wurzel} liegen {SAMMLUNG_MARKER} und {HAUSHALT_MARKER}. Rezeptsammlung "
+            f"und Haushalt gehören in getrennte Ordner; eine der beiden Dateien muss weg."
+        )
 
 
 def lies_marker(pfad: Path) -> dict:
@@ -118,14 +123,22 @@ def lies_marker(pfad: Path) -> dict:
     return daten
 
 
-def pruefe_formatversion(daten: dict, pfad: Path) -> None:
+def pruefe_formatversion(daten: dict, pfad: Path, schreiben: bool) -> None:
     """Bricht ab, wenn die Markerdatei eine neuere Formatversion trägt.
 
-    Eine fehlende oder unsinnige Formatversion ist kein Grund zum Abbruch,
-    sondern ein Verstoß, den `pruefen.py` meldet.
+    Wer schreiben will, bricht auch ab, wenn die Formatversion fehlt oder
+    keine ganze Zahl ist: dann ist nicht zu sagen, ob sie neuer ist. Wer nur
+    prüft, meldet das als Verstoß und prüft den Rest.
     """
     version = daten.get("formatversion")
-    if isinstance(version, int) and not isinstance(version, bool) and version > FORMATVERSION:
+    lesbar = isinstance(version, int) and not isinstance(version, bool) and version >= 1
+    if schreiben and not lesbar:
+        raise Abbruch(
+            f"In {pfad} steht keine lesbare Formatversion, sondern "
+            f"{json.dumps(version, ensure_ascii=False)}. Ohne sie ändert das Plugin "
+            f"nichts an diesem Ordner. pruefen.py sagt, was an der Datei nicht stimmt."
+        )
+    if lesbar and version > FORMATVERSION:
         art = "Die Rezeptsammlung" if pfad.name == SAMMLUNG_MARKER else "Der Haushalt"
         raise Abbruch(
             f"{art} in {pfad.parent} hat die Formatversion {version}. Dieses "
@@ -166,67 +179,98 @@ _KOMMAZAHL = re.compile(r"-?\d+\.\d+")
 _SONDERZEICHEN = tuple("[]{}&*!|>%@`")
 
 
+# Ein ungequoteter Wert, den YAML anders liest als Text: Wahrheitswerte und
+# null in anderer Schreibung, `yes`/`no`/`on`/`off` aus YAML 1.1 und Zahlen
+# mit Exponent, Vorzeichen, Unterstrich oder anderer Basis.
+_MEHRDEUTIG = re.compile(
+    r"(?i)(true|false|null|y|n|yes|no|on|off"
+    r"|[-+]?\.(inf|nan)"
+    r"|[-+]?(\d[\d_]*(\.[\d_]*)?|\.\d[\d_]*)(e[-+]?\d+)?"
+    r"|0x[0-9a-f_]+|0o[0-7_]+|0b[01_]+)"
+)
+
+
+def _quote_ende(text: str, start: int) -> int:
+    """Wo das Anführungszeichen schließt, das bei `start` öffnet; -1, wenn nirgends.
+
+    In "…" maskiert ein Backslash das nächste Zeichen, in '…' steht '' für
+    ein einzelnes Anführungszeichen.
+    """
+    zeichen, i = text[start], start + 1
+    while i < len(text):
+        z = text[i]
+        if zeichen == '"' and z == "\\":
+            i += 2
+            continue
+        if z == zeichen:
+            if zeichen == "'" and text[i + 1:i + 2] == "'":
+                i += 2
+                continue
+            return i
+        i += 1
+    return -1
+
+
 def _kommentar_weg(text: str) -> str:
     """Schneidet einen Kommentar ab, der mit ` #` beginnt, außerhalb von Anführungszeichen."""
-    in_zeichen = None
-    for i, z in enumerate(text):
-        if in_zeichen:
-            if z == in_zeichen:
-                in_zeichen = None
-        elif z in "\"'" and (i == 0 or text[i - 1] in " [,"):
-            in_zeichen = z
-        elif z == "#" and (i == 0 or text[i - 1] in " \t"):
+    i = 0
+    while i < len(text):
+        z = text[i]
+        if z in "\"'" and (i == 0 or text[i - 1] in " [,"):
+            ende = _quote_ende(text, i)
+            if ende < 0:
+                break
+            i = ende + 1
+            continue
+        if z == "#" and (i == 0 or text[i - 1] in " \t"):
             return text[:i].rstrip()
+        i += 1
     return text.rstrip()
 
 
 def _gequotet(text: str, zeile: int) -> str:
-    zeichen = text[0]
-    if len(text) < 2 or text[-1] != zeichen:
+    ende = _quote_ende(text, 0)
+    if ende < 0:
         raise FrontmatterFehler(zeile, f"Anführungszeichen nicht geschlossen: {text}")
+    if ende != len(text) - 1:
+        raise FrontmatterFehler(zeile, f"Hinter dem schließenden Anführungszeichen steht "
+                                       f"noch etwas: {text}")
     innen = text[1:-1]
-    if zeichen == "'":
-        if re.search(r"(?<!')'(?!')", innen.replace("''", "")):
-            raise FrontmatterFehler(zeile, f"Einfaches Anführungszeichen mitten im Wert: {text}")
+    if text[0] == "'":
         return innen.replace("''", "'")
     ergebnis, i = [], 0
     while i < len(innen):
         z = innen[i]
-        if z == "\\" and i + 1 < len(innen):
+        if z == "\\":
             folge = innen[i + 1]
             if folge not in "\"\\n":
                 raise FrontmatterFehler(zeile, f"Unbekannte Folge \\{folge} in {text}")
             ergebnis.append("\n" if folge == "n" else folge)
             i += 2
             continue
-        if z == '"':
-            raise FrontmatterFehler(zeile, f"Anführungszeichen mitten im Wert: {text}")
         ergebnis.append(z)
         i += 1
     return "".join(ergebnis)
 
 
 def _listenteile(innen: str, zeile: int) -> list[str]:
-    teile, aktuell, in_zeichen = [], [], None
-    for z in innen:
-        if in_zeichen:
-            aktuell.append(z)
-            if z == in_zeichen:
-                in_zeichen = None
-        elif z in "\"'" and not "".join(aktuell).strip():
-            in_zeichen = z
-            aktuell.append(z)
-        elif z == ",":
-            teile.append("".join(aktuell).strip())
-            aktuell = []
+    teile, anfang, i = [], 0, 0
+    while i < len(innen):
+        z = innen[i]
+        if z in "\"'" and not innen[anfang:i].strip():
+            ende = _quote_ende(innen, i)
+            if ende < 0:
+                raise FrontmatterFehler(zeile, "Anführungszeichen in der Liste nicht geschlossen.")
+            i = ende + 1
+            continue
+        if z == ",":
+            teile.append(innen[anfang:i].strip())
+            anfang = i + 1
         elif z in "[]{}":
             raise FrontmatterFehler(zeile, "Eine Liste in eckigen Klammern darf keine "
                                            "weitere Liste enthalten.")
-        else:
-            aktuell.append(z)
-    if in_zeichen:
-        raise FrontmatterFehler(zeile, "Anführungszeichen in der Liste nicht geschlossen.")
-    teile.append("".join(aktuell).strip())
+        i += 1
+    teile.append(innen[anfang:].strip())
     if any(not t for t in teile):
         raise FrontmatterFehler(zeile, "Leerer Eintrag in der Liste in eckigen Klammern.")
     return teile
@@ -255,6 +299,10 @@ def _wert(roh: str, zeile: int):
         return int(text)
     if _KOMMAZAHL.fullmatch(text):
         return float(text)
+    if _MEHRDEUTIG.fullmatch(text):
+        raise FrontmatterFehler(zeile, f"YAML liest {text} nicht als Text. Als Text in "
+                                       f"Anführungszeichen setzen, als Zahl ohne Exponent "
+                                       f"und Vorzeichen +, als Wahrheitswert true oder false.")
     return text
 
 
@@ -281,13 +329,18 @@ def _block(zeilen: list[list], i: int, einrueckung: int):
     return _abbildung(zeilen, i, einrueckung)
 
 
-def _kind(zeilen: list[list], i: int, einrueckung: int):
-    """Der Wert unter einem Feld ohne Wert in derselben Zeile, ab Zeile i."""
+def _wert_darunter(zeilen: list[list], i: int, einrueckung: int, unter_feld: bool):
+    """Der Wert ab Zeile i, wenn in der Zeile davor hinter `feld:` oder `-` nichts stand.
+
+    Nur unter einem Feld darf eine Liste so weit eingerückt sein wie das Feld
+    selbst (`zutaten:` und darunter `- de: …`). Unter einem leeren `-` ist ein
+    `-` gleich weit eingerückt der nächste Punkt derselben Liste.
+    """
     if i < len(zeilen):
-        folge_nr, folge_einr, folge = zeilen[i]
+        _, folge_einr, folge = zeilen[i]
         if folge_einr > einrueckung:
             return _block(zeilen, i, folge_einr)
-        if folge_einr == einrueckung and _ist_listenpunkt(folge):
+        if unter_feld and folge_einr == einrueckung and _ist_listenpunkt(folge):
             return _liste(zeilen, i, einrueckung)
     return None, i
 
@@ -309,7 +362,7 @@ def _abbildung(zeilen: list[list], i: int, einrueckung: int):
         if feld in ergebnis:
             raise FrontmatterFehler(nr, f"Das Feld {feld} steht zweimal da.")
         if m.group("wert") is None or not _kommentar_weg(m.group("wert")):
-            ergebnis[feld], i = _kind(zeilen, i + 1, einrueckung)
+            ergebnis[feld], i = _wert_darunter(zeilen, i + 1, einrueckung, unter_feld=True)
         else:
             ergebnis[feld] = _wert(m.group("wert"), nr)
             i += 1
@@ -326,7 +379,7 @@ def _liste(zeilen: list[list], i: int, einrueckung: int):
             break
         rest = inhalt[1:].lstrip(" ")
         if not rest:
-            wert, i = _kind(zeilen, i + 1, einrueckung)
+            wert, i = _wert_darunter(zeilen, i + 1, einrueckung, unter_feld=False)
             ergebnis.append(wert)
         elif _FELD.match(rest):
             # `- feld: wert` beginnt eine Abbildung, deren weitere Felder
@@ -346,12 +399,12 @@ def lies_frontmatter(text: str) -> tuple[dict, str]:
     Wirft FrontmatterFehler mit der Zeilennummer in der Datei, wenn das
     Frontmatter fehlt oder nicht in die Teilmenge passt.
     """
-    text = text.removeprefix("﻿")
+    text = text.removeprefix("\ufeff")
     zeilen = text.split("\n")
-    if not zeilen or zeilen[0].rstrip("\r") != "---":
+    if not zeilen or zeilen[0].rstrip() != "---":
         raise FrontmatterFehler(None, "Die Datei beginnt nicht mit einer Zeile ---.")
     for ende, zeile in enumerate(zeilen[1:], start=1):
-        if zeile.rstrip("\r") == "---":
+        if zeile.rstrip() == "---":
             break
     else:
         raise FrontmatterFehler(None, "Die zweite Zeile --- fehlt.")

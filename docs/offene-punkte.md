@@ -104,32 +104,6 @@ gehostete Datenbank als Ausweichweg.
 
 Ziel: Koch-Welle zum Prototyp.
 
-### Koch-Plugin: Festlegungen für das Datenmodell
-
-Aus dem Interview zum Koch-Plugin am 20.12.2026, für `DATENMODELL.md` unter
-`plugins/kochen/referenzen/`, das maßgeblich für Plugin und App ist. Mit #86
-stehen dort Markerdateien, Formatversion, Kennung, Rezept und Quelle. Offen
-sind noch:
-
-- Was die App schreibt, als JSON in kleinen Dateien: Speiseplan eine Datei je
-  Tag, Kochprotokoll und Vormerkungen eine je Eintrag, die Einkaufsliste eine
-  Datei, vor dem Schreiben auf fremde Änderungen geprüft und zusammengeführt
-  (#91).
-- Ein erzeugter Index pro Erfasser mit der Erschließung seiner Rezepte. Die App
-  liest alle Teile zusammen. Wer ein fremdes Rezept korrigiert, baut dessen
-  Teil mit neu (#87, #90).
-- Bücher als Quelle über die ISBN erkannt, sonst über Titel und Autor. Alle
-  Bilder der Quelle werden übernommen (#88, #89).
-- Fehlt ein Grundrezept, meldet der Import es als Kandidaten (#90).
-- Doppelt ist nur dieselbe Seite derselben Quelle oder dieselbe Adresse (#88,
-  #89).
-- Vor einem Import vermerkt der Skill „übernommen von Erfasser n“ an der
-  Vormerkung oder Quelle. Das ist ein Hinweis, kein Schloss (#102, #105).
-
-Der Abschnitt fällt weg, wenn #91 das Datenmodell der App geschrieben hat.
-
-Ziel: Koch-Welle zum Datenmodell und Rezeptimport.
-
 ## Bewusst nicht gebaut
 
 ### Koch-Plugin: Vorratshaltung
