@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph-Prototyp</title>
+<!-- Zum Wegwerfen (#92). Keine Kennungen, Links oder Namen in dieser Datei:
+     Client-ID und Freigabelinks werden auf der Seite eingegeben und bleiben im Browser. -->
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.28.1/lib/msal-browser.min.js"></script>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.4; }
+  body { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+  label { display: block; margin: .5rem 0 .15rem; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: .4rem; font: inherit; }
+  button { margin: .25rem .25rem .25rem 0; padding: .4rem .7rem; font: inherit; }
+  section { border-top: 1px solid #8884; margin-top: 1rem; padding-top: .5rem; }
+  pre { white-space: pre-wrap; background: #8881; padding: .5rem; min-height: 6rem; }
+  .klein { font-size: .9em; opacity: .8; }
+</style>
+</head>
+<body>
+<h1>Koch-App: Zugriff über Graph</h1>
+<p class="klein">Prototyp zum Wegwerfen (#92). Die Seite prüft der Reihe nach, ob eine App im
+Browser ohne eigenen Server über Microsoft Graph an Rezeptsammlung und Haushalt kommt.
+Jede Prüfung schreibt eine Zeile ins Protokoll. Das Protokoll enthält keine Links, Kennungen
+oder Kontonamen und kann nach dem Durchsehen an #85.</p>
+
+<section>
+  <h2>Einstellungen</h2>
+  <label for="clientId">Client-ID der Entra-Registrierung</label>
+  <input id="clientId" autocomplete="off" spellcheck="false">
+  <label for="linkSammlung">Freigabelink der Rezeptsammlung (nur lesen)</label>
+  <input id="linkSammlung" autocomplete="off" spellcheck="false">
+  <label for="linkVormerkungen">Freigabelink von <code>vormerkungen</code> (bearbeiten, optional)</label>
+  <input id="linkVormerkungen" autocomplete="off" spellcheck="false">
+  <label for="linkHaushalt">Freigabelink des Haushalts (bearbeiten)</label>
+  <input id="linkHaushalt" autocomplete="off" spellcheck="false">
+  <button id="speichern">Speichern</button>
+  <span class="klein">Bleibt nur in diesem Browser.</span>
+</section>
+
+<section>
+  <h2>Anmeldung</h2>
+  <p id="kontoStatus">…</p>
+  <button id="anmelden">Anmelden</button>
+  <button id="abmelden">Abmelden</button>
+</section>
+
+<section>
+  <h2>Prüfungen</h2>
+  <button class="pruefung" data-pruefung="anmeldung">1 · Anmeldung und eigenes OneDrive</button>
+  <button class="pruefung" data-pruefung="sammlung">2 · Rezeptsammlung lesen</button>
+  <button class="pruefung" data-pruefung="vormerkung">3 · Vormerkung schreiben</button>
+  <button class="pruefung" data-pruefung="haushalt">4 · Haushalt lesen und schreiben</button>
+  <button class="pruefung" data-pruefung="verknuepfung">5 · Verknüpfung in „Meine Dateien“</button>
+  <br>
+  <button class="pruefung" data-pruefung="alle">Alle der Reihe nach</button>
+  <button class="pruefung" id="aufraeumen">Testdateien löschen</button>
+</section>
+
+<section>
+  <h2>Protokoll</h2>
+  <button id="kopieren">Kopieren</button>
+  <button id="leeren">Leeren</button>
+  <pre id="protokoll"></pre>
+</section>
+
+<script>
+"use strict";
+
+const SCOPES = ["User.Read", "Files.ReadWrite.All"];
+const GRAPH = "https://graph.microsoft.com/v1.0";
+const SPEICHER = "graph-prototyp";
+// Tenant, unter dem alle privaten Microsoft-Konten laufen (öffentlich dokumentiert).
+const TENANT_PRIVAT = "9188040d-6c67-4c5b-b112-36a304b66dad";
+const FELDER = ["clientId", "linkSammlung", "linkVormerkungen", "linkHaushalt"];
+
+const el = (id) => document.getElementById(id);
+
+// ---------- Speicher im Browser ----------
+
+function lade() {
+  try { return JSON.parse(localStorage.getItem(SPEICHER)) || {}; } catch { return {}; }
+}
+function speichere() {
+  try { localStorage.setItem(SPEICHER, JSON.stringify(einst)); } catch { /* privates Fenster */ }
+}
+
+const einst = lade();
+einst.protokoll ??= [];
+einst.angelegt ??= [];
+
+let app = null;
+let konto = null;
+let meinLaufwerk = null;
+let sammlung = null;
+
+// ---------- Protokoll ----------
+
+function log(ok, pruefung, text) {
+  const zeichen = ok === true ? "✓" : ok === false ? "✗" : "·";
+  const zeit = new Date().toLocaleTimeString("de-DE");
+  einst.protokoll.push(`${zeit} ${zeichen} ${pruefung}: ${text}`);
+  speichere();
+  zeigeProtokoll();
+}
+function zeigeProtokoll() {
+  el("protokoll").textContent = einst.protokoll.join("\n");
+}
+
+// ---------- Graph ----------
+
+class GraphFehler extends Error {
+  constructor(status, code, nachricht) {
+    super(nachricht);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function fehlerText(e) {
+  if (e instanceof GraphFehler) return `HTTP ${e.status} ${e.code} ${String(e.message).slice(0, 120)}`.trim();
+  return `${e.name}${e.errorCode ? " " + e.errorCode : ""}: ${String(e.message).slice(0, 160)}`;
+}
+
+// Kennung für /shares/{kennung}: Base64url des Links mit Präfix "u!".
+function freigabeKennung(link) {
+  const bytes = new TextEncoder().encode(link.trim());
+  let binaer = "";
+  for (const b of bytes) binaer += String.fromCharCode(b);
+  return "u!" + btoa(binaer).replace(/=+$/, "").replace(/\//g, "_").replace(/\+/g, "-");
+}
+
+async function token() {
+  try {
+    return (await app.acquireTokenSilent({ scopes: SCOPES, account: konto })).accessToken;
+  } catch (e) {
+    if (e instanceof msal.InteractionRequiredAuthError) {
+      await app.acquireTokenRedirect({ scopes: SCOPES, account: konto });
+    }
+    throw e;
+  }
+}
+
+async function graph(methode, pfad, { body, kopf = {} } = {}) {
+  const antwort = await fetch(GRAPH + pfad, {
+    method: methode,
+    headers: { Authorization: "Bearer " + await token(), ...kopf },
+    body,
+  });
+  const text = antwort.status === 204 ? "" : await antwort.text();
+  let daten = null;
+  try { daten = text ? JSON.parse(text) : null; } catch { daten = text; }
+  if (!antwort.ok) {
+    throw new GraphFehler(antwort.status, daten?.error?.code ?? "", daten?.error?.message ?? text.slice(0, 200));
+  }
+  return { status: antwort.status, daten };
+}
+
+function istFremd(item) {
+  const laufwerk = item.parentReference?.driveId ?? item.remoteItem?.parentReference?.driveId;
+  return String(laufwerk).toLowerCase() !== String(meinLaufwerk).toLowerCase();
+}
+
+function ort(item) {
+  return { laufwerk: item.parentReference.driveId, id: item.id };
+}
+
+async function stelleLaufwerkFest() {
+  if (meinLaufwerk) return;
+  const { daten } = await graph("GET", "/me/drive?$select=id,driveType");
+  meinLaufwerk = daten.id;
+}
+
+// Löst einen Freigabelink auf, erst ohne, dann mit Einlösen.
+async function oeffneFreigabe(link, pruefung) {
+  const pfad = `/shares/${freigabeKennung(link)}/driveItem`;
+  let item;
+  try {
+    item = (await graph("GET", pfad)).daten;
+    log(true, pruefung, `Freigabelink aufgelöst ohne Einlösen (${item.folder ? "Ordner" : "Datei"})`);
+  } catch (e) {
+    log(false, pruefung, `Auflösen ohne Einlösen: ${fehlerText(e)}`);
+    item = (await graph("GET", pfad, { kopf: { Prefer: "redeemSharingLink" } })).daten;
+    log(true, pruefung, "Freigabelink aufgelöst mit „Prefer: redeemSharingLink“");
+  }
+  try {
+    const { daten } = await graph("GET", `/shares/${freigabeKennung(link)}/permission`);
+    log(null, pruefung, `Link: Art ${daten.link?.type ?? "?"}, Reichweite ${daten.link?.scope ?? "?"}, Rollen ${(daten.roles ?? []).join("/") || "?"}`);
+  } catch (e) {
+    log(null, pruefung, `Rechte des Links nicht lesbar: ${fehlerText(e)}`);
+  }
+  await stelleLaufwerkFest();
+  if (istFremd(item)) {
+    log(true, pruefung, "liegt auf einem fremden OneDrive");
+  } else {
+    log(false, pruefung, "liegt auf dem eigenen OneDrive, Prüfung so nicht aussagekräftig: mit dem Konto der zweiten Person anmelden");
+  }
+  return item;
+}
+
+async function kinder(item, link, pruefung) {
+  const auswahl = "?$select=id,name,folder,file,eTag,parentReference&$top=200";
+  let liste = null;
+  try {
+    liste = (await graph("GET", `/drives/${item.parentReference.driveId}/items/${item.id}/children${auswahl}`)).daten.value;
+    log(true, pruefung, `Ordner über /drives/…/children gelistet: ${liste.length} Einträge`);
+  } catch (e) {
+    log(false, pruefung, `Listen über /drives/…/children: ${fehlerText(e)}`);
+  }
+  try {
+    const ueberLink = (await graph("GET", `/shares/${freigabeKennung(link)}/driveItem/children${auswahl}`)).daten.value;
+    log(true, pruefung, `Ordner über /shares/…/children gelistet: ${ueberLink.length} Einträge`);
+    liste ??= ueberLink;
+  } catch (e) {
+    log(false, pruefung, `Listen über /shares/…/children: ${fehlerText(e)}`);
+  }
+  if (!liste) throw new Error("Ordner auf keinem Weg lesbar");
+  const ordner = liste.filter((k) => k.folder).map((k) => k.name).sort();
+  log(null, pruefung, `Unterordner: ${ordner.join(", ") || "keine"}`);
+  return liste;
+}
+
+async function leseJson(eintrag, pruefung) {
+  const { laufwerk, id } = ort(eintrag);
+  const { daten } = await graph("GET", `/drives/${laufwerk}/items/${id}`);
+  const adresse = daten["@microsoft.graph.downloadUrl"];
+  let inhalt = null;
+  if (adresse) {
+    const antwort = await fetch(adresse);
+    if (antwort.ok) {
+      inhalt = JSON.parse(await antwort.text());
+      log(true, pruefung, `${eintrag.name} über downloadUrl gelesen`);
+    } else {
+      log(false, pruefung, `${eintrag.name} über downloadUrl: HTTP ${antwort.status}`);
+    }
+  } else {
+    log(false, pruefung, `${eintrag.name}: keine downloadUrl im Eintrag`);
+  }
+  try {
+    const antwort = await fetch(`${GRAPH}/drives/${laufwerk}/items/${id}/content`, {
+      headers: { Authorization: "Bearer " + await token() },
+    });
+    if (!antwort.ok) throw new GraphFehler(antwort.status, "", "");
+    const direkt = JSON.parse(await antwort.text());
+    log(true, pruefung, `${eintrag.name} auch direkt über /content gelesen`);
+    inhalt ??= direkt;
+  } catch (e) {
+    log(false, pruefung, `${eintrag.name} direkt über /content: ${fehlerText(e)}`);
+  }
+  return inhalt;
+}
+
+function stempel() {
+  return new Date().toISOString().replace(/[:.]/g, "-");
+}
+
+async function schreibe(ordner, name, kopf = {}, abfrage = "") {
+  const inhalt = JSON.stringify({ prototyp: "#92", angelegt: new Date().toISOString() }, null, 2);
+  const { daten } = await graph(
+    "PUT",
+    `/drives/${ordner.parentReference.driveId}/items/${ordner.id}:/${encodeURIComponent(name)}:/content${abfrage}`,
+    { body: inhalt, kopf: { "Content-Type": "application/json", ...kopf } },
+  );
+  if (!einst.angelegt.some((a) => a.id === daten.id)) {
+    einst.angelegt.push({ laufwerk: daten.parentReference.driveId, id: daten.id, name: daten.name });
+    speichere();
+  }
+  return daten;
+}
+
+// ---------- Prüfungen ----------
+
+async function pruefeAnmeldung() {
+  const p = "1 Anmeldung";
+  const art = konto.tenantId === TENANT_PRIVAT ? "privates Microsoft-Konto" : `anderes Konto (Tenant ist nicht der der privaten Konten)`;
+  log(konto.tenantId === TENANT_PRIVAT, p, `angemeldet, ${art}`);
+  const { daten } = await graph("GET", "/me/drive?$select=id,driveType");
+  meinLaufwerk = daten.id;
+  log(true, p, `eigenes OneDrive erreichbar, Art ${daten.driveType}`);
+  const erteilt = (await app.acquireTokenSilent({ scopes: SCOPES, account: konto })).scopes;
+  log(null, p, `erteilte Rechte: ${erteilt.join(" ")}`);
+}
+
+async function pruefeSammlung() {
+  const p = "2 Sammlung";
+  if (!einst.linkSammlung) throw new Error("Freigabelink der Rezeptsammlung fehlt");
+  const item = await oeffneFreigabe(einst.linkSammlung, p);
+  const liste = await kinder(item, einst.linkSammlung, p);
+  const marker = liste.find((k) => k.name === "rezeptsammlung.json");
+  if (marker) {
+    const inhalt = await leseJson(marker, p);
+    log(inhalt != null, p, `Markerdatei gelesen, Formatversion ${inhalt?.formatversion ?? "?"}`);
+  } else {
+    log(false, p, "rezeptsammlung.json fehlt im geteilten Ordner");
+  }
+  const rezepte = liste.find((k) => k.name === "rezepte" && k.folder);
+  if (rezepte) {
+    const { daten } = await graph("GET", `/drives/${rezepte.parentReference.driveId}/items/${rezepte.id}/children?$select=id&$top=200`);
+    log(true, p, `rezepte/ gelistet: ${daten.value.length} Dateien`);
+  }
+  sammlung = { item, liste };
+  return sammlung;
+}
+
+async function pruefeVormerkung() {
+  const p = "3 Vormerkung";
+  if (!sammlung) await pruefeSammlung();
+  const ordner = sammlung.liste.find((k) => k.name === "vormerkungen" && k.folder);
+  if (!ordner) throw new Error("vormerkungen/ fehlt in der Rezeptsammlung");
+  try {
+    const datei = await schreibe(ordner, `prototyp-${stempel()}.json`);
+    log(true, p, "Datei in vormerkungen/ geschrieben, über den Link der Sammlung");
+    await leseJson(datei, p);
+  } catch (e) {
+    log(false, p, `Schreiben in vormerkungen/ über den Link der Sammlung: ${fehlerText(e)}`);
+  }
+  if (einst.linkVormerkungen) {
+    try {
+      const eigen = await oeffneFreigabe(einst.linkVormerkungen, p);
+      await schreibe(eigen, `prototyp-${stempel()}-eigener-link.json`);
+      log(true, p, "Datei in vormerkungen/ geschrieben, über den eigenen Link von vormerkungen/");
+    } catch (e) {
+      log(false, p, `Schreiben über den eigenen Link von vormerkungen/: ${fehlerText(e)}`);
+    }
+  } else {
+    log(null, p, "kein eigener Link für vormerkungen/ eingetragen, nur der Weg über die Sammlung geprüft");
+  }
+  try {
+    await schreibe(sammlung.item, `prototyp-${stempel()}-daneben.json`);
+    log(false, p, "Schreiben direkt in die Sammlung ging durch: die Sammlung ist nicht nur zum Lesen geteilt");
+  } catch (e) {
+    const verweigert = e instanceof GraphFehler && (e.status === 403 || e.status === 401);
+    log(verweigert, p, `Schreiben direkt in die Sammlung ${verweigert ? "verweigert, wie gewünscht" : "unerwartet gescheitert"}: ${fehlerText(e)}`);
+  }
+}
+
+async function pruefeHaushalt() {
+  const p = "4 Haushalt";
+  if (!einst.linkHaushalt) throw new Error("Freigabelink des Haushalts fehlt");
+  const item = await oeffneFreigabe(einst.linkHaushalt, p);
+  const liste = await kinder(item, einst.linkHaushalt, p);
+  const marker = liste.find((k) => k.name === "haushalt.json");
+  if (marker) {
+    const inhalt = await leseJson(marker, p);
+    log(inhalt != null, p, `Markerdatei gelesen, Formatversion ${inhalt?.formatversion ?? "?"}`);
+  } else {
+    log(false, p, "haushalt.json fehlt im geteilten Ordner");
+  }
+  const ziel = liste.find((k) => k.name === "speiseplan" && k.folder) ?? item;
+  const name = `prototyp-${stempel()}.json`;
+  const erste = await schreibe(ziel, name);
+  log(true, p, `Datei in ${ziel === item ? "den Haushalt" : "speiseplan/"} geschrieben`);
+
+  try {
+    const zweite = await schreibe(ziel, name, { "If-Match": erste.eTag });
+    log(true, p, "Überschreiben mit aktueller Version (If-Match) ging durch");
+    try {
+      await schreibe(ziel, name, { "If-Match": erste.eTag });
+      log(false, p, "Überschreiben mit veralteter Version ging durch: keine Prüfung der Version");
+    } catch (e) {
+      log(e instanceof GraphFehler && e.status === 412, p, `Überschreiben mit veralteter Version abgelehnt: ${fehlerText(e)}`);
+    }
+    log(null, p, `eTag hat sich beim Schreiben ${zweite.eTag === erste.eTag ? "nicht " : ""}geändert`);
+  } catch (e) {
+    log(false, p, `Überschreiben mit aktueller Version: ${fehlerText(e)}`);
+  }
+
+  try {
+    await schreibe(ziel, name, {}, "?@microsoft.graph.conflictBehavior=fail");
+    log(false, p, "Anlegen unter vorhandenem Namen mit conflictBehavior=fail ging durch");
+  } catch (e) {
+    log(e instanceof GraphFehler && e.status === 409, p, `Anlegen unter vorhandenem Namen abgelehnt: ${fehlerText(e)}`);
+  }
+}
+
+async function pruefeVerknuepfung() {
+  const p = "5 Verknüpfung";
+  if (!sammlung) await pruefeSammlung();
+  const { daten } = await graph("GET", "/me/drive/root/children?$select=name,remoteItem&$top=200");
+  const verknuepfungen = daten.value.filter((k) => k.remoteItem);
+  const treffer = verknuepfungen.some((k) => k.remoteItem.id === sammlung.item.id);
+  log(null, p, `${verknuepfungen.length} Verknüpfungen zu fremden Ordnern in „Meine Dateien“`);
+  log(treffer, p, `die Rezeptsammlung ist ${treffer ? "" : "nicht "}als Verknüpfung in „Meine Dateien“ eingetragen`);
+  log(null, p, "ob sie auf den Rechner synchronisiert, zeigt nur der Explorer: siehe Anleitung");
+}
+
+async function alle() {
+  for (const fn of [pruefeAnmeldung, pruefeSammlung, pruefeVormerkung, pruefeHaushalt, pruefeVerknuepfung]) {
+    try { await fn(); } catch (e) { log(false, fn.name, fehlerText(e)); }
+  }
+}
+
+async function aufraeumen() {
+  const rest = [];
+  for (const datei of einst.angelegt) {
+    try {
+      await graph("DELETE", `/drives/${datei.laufwerk}/items/${datei.id}`);
+      log(true, "Aufräumen", `${datei.name} gelöscht`);
+    } catch (e) {
+      if (e instanceof GraphFehler && e.status === 404) continue;
+      log(false, "Aufräumen", `${datei.name}: ${fehlerText(e)}`);
+      rest.push(datei);
+    }
+  }
+  einst.angelegt = rest;
+  speichere();
+  if (!rest.length) log(null, "Aufräumen", "keine Testdateien dieses Browsers mehr übrig");
+}
+
+const PRUEFUNGEN = {
+  anmeldung: pruefeAnmeldung,
+  sammlung: pruefeSammlung,
+  vormerkung: pruefeVormerkung,
+  haushalt: pruefeHaushalt,
+  verknuepfung: pruefeVerknuepfung,
+  alle,
+};
+
+// ---------- Oberfläche ----------
+
+function sperre(gesperrt) {
+  document.querySelectorAll(".pruefung").forEach((b) => { b.disabled = gesperrt || !konto; });
+  el("anmelden").disabled = !app || gesperrt;
+  el("abmelden").disabled = !konto || gesperrt;
+}
+
+async function fuehreAus(name, fn) {
+  sperre(true);
+  try { await fn(); } catch (e) { log(false, name, fehlerText(e)); } finally { sperre(false); }
+}
+
+function zeigeKonto(text) {
+  el("kontoStatus").textContent = text ?? (konto ? `Angemeldet als ${konto.username}` : "Nicht angemeldet.");
+  sperre(false);
+}
+
+el("speichern").onclick = () => {
+  for (const f of FELDER) einst[f] = el(f).value.trim();
+  speichere();
+  location.reload();
+};
+el("anmelden").onclick = () => app.loginRedirect({ scopes: SCOPES, prompt: "select_account" });
+el("abmelden").onclick = () => app.logoutRedirect({ account: konto, postLogoutRedirectUri: location.origin + "/" });
+el("kopieren").onclick = () => navigator.clipboard.writeText(einst.protokoll.join("\n"));
+el("leeren").onclick = () => { einst.protokoll = []; speichere(); zeigeProtokoll(); };
+el("aufraeumen").onclick = () => fuehreAus("Aufräumen", aufraeumen);
+document.querySelectorAll("[data-pruefung]").forEach((b) => {
+  b.onclick = () => fuehreAus(b.dataset.pruefung, PRUEFUNGEN[b.dataset.pruefung]);
+});
+
+async function start() {
+  for (const f of FELDER) el(f).value = einst[f] ?? "";
+  zeigeProtokoll();
+  sperre(false);
+  if (typeof msal === "undefined") return zeigeKonto("MSAL nicht geladen: Netz oder CDN prüfen.");
+  if (!einst.clientId) return zeigeKonto("Erst die Client-ID eintragen und speichern.");
+  app = new msal.PublicClientApplication({
+    auth: {
+      clientId: einst.clientId,
+      authority: "https://login.microsoftonline.com/consumers",
+      redirectUri: location.origin + "/",
+    },
+    cache: { cacheLocation: "sessionStorage" },
+  });
+  await app.initialize();
+  try {
+    const ergebnis = await app.handleRedirectPromise();
+    if (ergebnis) log(true, "Anmeldung", "Rückkehr von der Anmeldung verarbeitet");
+    konto = ergebnis?.account ?? app.getAllAccounts()[0] ?? null;
+  } catch (e) {
+    log(false, "Anmeldung", fehlerText(e));
+  }
+  zeigeKonto();
+}
+
+start().catch((e) => { log(false, "Start", fehlerText(e)); zeigeKonto(); });
+</script>
+</body>
+</html>
