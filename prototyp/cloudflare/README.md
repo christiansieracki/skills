@@ -60,37 +60,54 @@ Scheitert dabei ein Bild mit HTTP 503 oder „exceeded resource limits“, reich
 die Rechenzeit nicht (10 ms je Anfrage). Das ist ein Ergebnis: Bilder müssten
 dann woanders liegen als in der Datenbank.
 
+Jetzt einmal messen (Abschnitt 7) und aufschreiben. Sonst lässt sich hinterher
+nicht trennen, was der Durchlauf verbraucht hat und was die Handys.
+
 ## 3. Einladung und Zugang auf den Handys
 
-Je Gerät eine Einladung, der QR-Code erscheint im Terminal:
+Jeder Aufruf gibt eine neue Einladung mit QR-Code im Terminal. Nimm erfundene
+Namen, etwa Erna für das iPhone und Paul für Android:
 
 ```powershell
-node werkzeug.mjs einladen iPhone
+node werkzeug.mjs einladen Erna
 ```
 
 Ganz unten auf der Seite steht „Was dieses Gerät weiß“: ob sie im Browser oder
 als installierte App läuft und ob der Zugang im Cookie und im Speicher da ist.
 „Kopieren“ legt das für die Notizen in die Zwischenablage.
 
-Auf **iPhone (Safari)** und **Android (Chrome)** jeweils:
+Auf **iPhone (Safari)** und **Android (Chrome)** jeweils, in dieser Reihenfolge:
 
-1. QR-Code scannen, „Hier einlösen“. Denselben Code noch einmal auf dem
-   anderen Gerät einlösen: muss „schon eingelöst“ melden.
-2. Zum Startbildschirm hinzufügen und die App von dort öffnen. **Steht bei
+**Weg A, erst installieren:**
+
+1. QR-Code scannen, **nicht** einlösen, sondern „Link kopieren“. Die Seite zum
+   Startbildschirm hinzufügen und die App von dort öffnen.
+2. Den Link in der App einfügen und dort einlösen.
+3. App löschen, alle Tabs der Seite schließen, dann die Daten der Website im
+   Browser löschen. Auf Android teilen sich Browser und App den Speicher.
+
+**Weg B, erst einlösen:**
+
+4. Neue Einladung, QR-Code scannen, „Hier einlösen“.
+5. Denselben QR-Code in einem privaten Tab öffnen und einlösen: muss „schon
+   eingelöst“ melden.
+6. Zum Startbildschirm hinzufügen und die App von dort öffnen. **Steht bei
    Cookie oder Speicher „ja“?** Dann gilt der Zugang aus dem Browser weiter.
-3. Steht bei beiden „nein“: im Browser „Einladung für ein weiteres Gerät“
-   antippen, in der installierten App einfügen und einlösen. Das zeigt, ob der
-   Umweg taugt.
-4. App löschen, die Daten der Website im Browser löschen, neue Einladung. Jetzt
-   erst installieren, ohne einzulösen, dann in der App einlösen. **Welcher der
-   beiden Wege ist einfacher?**
-5. Handy neu starten, App öffnen: Ist der Zugang noch da?
-6. Nach mehr als sieben Tagen ohne Benutzung noch einmal, im Browser und in der
+7. Steht bei beiden „nein“: im Browser „Einladung für ein weiteres Gerät“
+   antippen, in der App einfügen und einlösen. Das zeigt, ob der Umweg taugt.
+
+**Danach, ohne noch etwas zu löschen:**
+
+8. Handy neu starten. Ist der Zugang noch da, im Browser und in der App?
+9. Nach mehr als sieben Tagen ohne Benutzung noch einmal, im Browser und in der
    App. Safari darf den Speicher einer Website nach sieben Tagen löschen.
+
+Aufschreiben: Welcher der beiden Wege ist einfacher zu erklären?
 
 ## 4. Gemeinsam abhaken
 
-1. Auf einem Gerät „Zehn Einträge anlegen“. Nach etwa zehn Sekunden stehen sie
+1. Am besten in der installierten App, die Tabs im Browser geschlossen. Auf
+   einem Gerät „Zehn Einträge anlegen“. Nach etwa zehn Sekunden stehen sie
    auf dem anderen.
 2. Beide haken gleichzeitig verschiedene Einträge ab.
 3. Ein Gerät in den Flugmodus. Dort weiter abhaken, die App schließen, wieder
@@ -99,11 +116,13 @@ Auf **iPhone (Safari)** und **Android (Chrome)** jeweils:
 4. Flugmodus aus. **Beide Listen müssen gleich sein.** Unter „Meine
    Änderungen“ muss auf jedem Gerät stehen, dass so viele beim Server sind, wie
    getippt wurden, und keine wartet.
+5. Dasselbe auf Android noch einmal, während die Seite auch im Browser offen
+   ist.
 
 ## 5. Rezept hochladen
 
 ```powershell
-node werkzeug.mjs einladen Skript
+node werkzeug.mjs einladen Erna
 ```
 
 ```powershell
@@ -111,7 +130,8 @@ python hochladen.py --einladung "LINK"
 ```
 
 Danach ohne `--einladung`. Auf beiden Geräten „Rezepte holen“. Zusätzlich ein
-Bild knapp unter der Grenze und ein echtes, eigenes Foto:
+Bild knapp unter der Grenze und ein eigenes Foto. Es muss unter 1,99 MB bleiben,
+sonst kommt HTTP 413; das Verkleinern übernimmt später das Plugin:
 
 ```powershell
 python hochladen.py --kennung re-990002 --bild-kb 1900
@@ -123,7 +143,7 @@ python hochladen.py --kennung re-990003 --bild "FOTO.jpg"
 
 ## 6. Sperren
 
-„Geräte zeigen“, das andere Gerät sperren. Es verliert spätestens nach zehn
+„Zugänge zeigen“, einen Zugang des anderen Geräts sperren. Es verliert spätestens nach zehn
 Sekunden die Liste, und „Rezepte holen“ geht nicht mehr. Im Flugmodus sieht es
 seine Liste noch, bis es wieder Netz hat; das ist erwartet.
 

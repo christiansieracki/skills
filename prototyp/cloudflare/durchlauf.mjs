@@ -3,7 +3,7 @@
 //   node durchlauf.mjs --remote  gegen den Serverteil bei Cloudflare
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
-import { LOKALE_ADRESSE, datenbank, lade, lokaleKonfig, schema } from "./werkzeug.mjs";
+import { LOKALE_ADRESSE, datenbank, neueEinladungen, lokaleKonfig, schema } from "./werkzeug.mjs";
 
 const fern = process.argv.includes("--remote");
 const ort = fern ? "--remote" : "--local";
@@ -26,7 +26,7 @@ if (!fern) {
   lokaleKonfig();
   schema(ort);
 }
-const einladungen = lade(ort, { person: "Durchlauf A" }, { person: "Durchlauf B" }, { person: "Durchlauf Skript" }, { person: "Zu spät", tage: -1 });
+const einladungen = neueEinladungen(ort, { person: "Durchlauf A" }, { person: "Durchlauf B" }, { person: "Durchlauf Skript" }, { person: "Zu spät", tage: -1 });
 try {
   if (!fern) {
     server = spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", "8787", "--show-interactive-dev-session=false"], { stdio: "ignore" });
@@ -62,16 +62,16 @@ try {
     pruefe(da === 100, `Gerät ${name} sieht ${da} von 100 gleichzeitig gesetzten Haken`);
   }
 
-  const [streit, uhr] = [crypto.randomUUID(), crypto.randomUUID()];
+  const [streit, falscheUhr] = [crypto.randomUUID(), crypto.randomUUID()];
   await schicke(a, [neu(streit, true, Date.now() - 60_000)]);
   const spaeter = neu(streit, false, Date.now() - halbeStunde);
   await schicke(b, [spaeter]);
   pruefe((await stand(a)).get(streit).abgehakt === 1, "derselbe Eintrag: die spätere Änderung gewinnt, auch wenn die frühere später ankommt");
   const nochmal = await schicke(b, [spaeter]);
   pruefe(nochmal.text().angekommen === 1, "eine doppelt geschickte Änderung zählt einmal");
-  await schicke(a, [neu(uhr, false, Date.now() - 60_000)]);
-  await schicke(b, [neu(uhr, true, Date.now() - 5 * halbeStunde)], Date.now() - 5 * halbeStunde); // Uhr geht 2,5 Stunden nach
-  pruefe((await stand(a)).get(uhr).abgehakt === 1, "ein Gerät mit falscher Uhr verliert seinen Haken nicht");
+  await schicke(a, [neu(falscheUhr, false, Date.now() - 60_000)]);
+  await schicke(b, [neu(falscheUhr, true, Date.now() - 5 * halbeStunde)], Date.now() - 5 * halbeStunde); // Uhr geht 2,5 Stunden nach
+  pruefe((await stand(a)).get(falscheUhr).abgehakt === 1, "ein Gerät mit falscher Uhr verliert seinen Haken nicht");
 
   const aktuell = (await ruf("GET", "/liste?seit=0", { zugang: a })).text().stand;
   const leer = await ruf("GET", `/liste?seit=${aktuell}`, { zugang: a });
@@ -93,7 +93,8 @@ try {
     for (const z of zugaenge.filter((z) => z.person === person && !z.gesperrt_am)) await ruf("POST", `/sperren/${z.nr}`, { zugang: a });
   for (const pfad of ["/ich", "/liste", "/rezepte", "/bilder/re-990001.png"])
     pruefe((await ruf("GET", pfad, { zugang: b })).status === 403, `mit gesperrtem Zugang gibt ${pfad} nichts heraus`);
-  pruefe(skript().status !== 0, "mit gesperrtem Zugang lädt das Skript nichts hoch");
+  const abgelehnt = skript();
+  pruefe(abgelehnt.status !== 0 && abgelehnt.stderr.includes("HTTP 403") && abgelehnt.stderr.includes("Zugang gesperrt"), "mit gesperrtem Zugang lädt das Skript nichts hoch");
   pruefe((await ruf("GET", "/ich", { zugang: a })).status === 200, "der andere Zugang gilt weiter");
 } finally {
   server?.kill();

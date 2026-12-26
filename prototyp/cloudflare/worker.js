@@ -28,7 +28,6 @@ class Datenbank {
     return ergebnisse;
   }
   async zeilen(sql, ...werte) { return (await this.stapel([sql, ...werte]))[0].results; }
-  async geaendert(sql, ...werte) { return (await this.stapel([sql, ...werte]))[0].meta.changes; }
 }
 
 // Der Zugang kommt als Cookie oder im Kopf `Authorization`. Die App prüft beide Wege einzeln,
@@ -49,20 +48,21 @@ const cookie = (wert) =>
 
 async function einloesen(anfrage, db) {
   const { einladung, geraet } = await anfrage.json();
-  const schluessel = await hash(String(einladung));
+  const einladungsHash = await hash(String(einladung));
+  const wert = geheimnis();
   const jetzt = Date.now();
-  // Eine einzige Anweisung: Von zwei Geräten gleichzeitig ändert nur eines die Zeile.
-  const treffer = await db.geaendert(
-    "UPDATE einladung SET eingeloest_am = ? WHERE hash = ? AND eingeloest_am IS NULL AND gueltig_bis > ?",
-    jetzt, schluessel, jetzt);
-  if (treffer !== 1) {
-    const [zeile] = await db.zeilen("SELECT eingeloest_am FROM einladung WHERE hash = ?", schluessel);
+  // Beides in einem Stapel, den D1 ganz oder gar nicht ausführt: Von zwei Geräten gleichzeitig
+  // kommt nur eines rein, und keine Einladung verfällt, ohne dass ein Zugang entsteht.
+  const [neu] = await db.stapel(
+    [`INSERT INTO zugang (hash, person, geraet, angelegt_am)
+      SELECT ?, person, ?, ? FROM einladung WHERE hash = ? AND eingeloest_am IS NULL AND gueltig_bis > ?`,
+      await hash(wert), String(geraet).slice(0, 80), jetzt, einladungsHash, jetzt],
+    ["UPDATE einladung SET eingeloest_am = ? WHERE hash = ? AND eingeloest_am IS NULL AND gueltig_bis > ?",
+      jetzt, einladungsHash, jetzt]);
+  if (neu.meta.changes === 0) {
+    const [zeile] = await db.zeilen("SELECT eingeloest_am FROM einladung WHERE hash = ?", einladungsHash);
     throw new Fehler(410, !zeile ? "Einladung unbekannt" : zeile.eingeloest_am ? "Einladung schon eingelöst" : "Einladung abgelaufen");
   }
-  const wert = geheimnis();
-  await db.stapel([
-    "INSERT INTO zugang (hash, person, geraet, angelegt_am) SELECT ?, person, ?, ? FROM einladung WHERE hash = ?",
-    await hash(wert), String(geraet).slice(0, 80), jetzt, schluessel]);
   return Response.json({ zugang: wert }, { headers: { "Set-Cookie": cookie(wert) } });
 }
 
@@ -101,6 +101,8 @@ async function aendern(anfrage, db, zugang) {
   return Response.json({ angekommen: anzahl });
 }
 
+// Hochladen darf hier jeder Zugang. ADR 0005 verlangt dafür das Recht eines Erfassers, das
+// kommt mit der echten App.
 async function rezeptHochladen(anfrage, db, kennung) {
   const { titel, inhalt } = await anfrage.json();
   await db.stapel([
@@ -112,8 +114,9 @@ async function rezeptHochladen(anfrage, db, kennung) {
 async function bildHochladen(anfrage, db, pfad, rezept) {
   const daten = await anfrage.arrayBuffer();
   if (daten.byteLength > BILD_GRENZE) throw new Fehler(413, `Bild zu groß: ${daten.byteLength} Byte`);
-  await db.stapel([
-    "INSERT OR REPLACE INTO bild VALUES (?, ?, ?, ?)",
+  // Ein Bild je Rezept reicht hier, ein neues ersetzt das alte.
+  await db.stapel(["DELETE FROM bild WHERE rezept = ?", rezept], [
+    "INSERT INTO bild VALUES (?, ?, ?, ?)",
     pfad, rezept, anfrage.headers.get("Content-Type") ?? "application/octet-stream", daten]);
   return Response.json({ pfad, bytes: daten.byteLength });
 }
@@ -153,7 +156,7 @@ async function beantworte(anfrage, db) {
     const [bild] = await db.zeilen("SELECT art, daten FROM bild WHERE pfad = ?", teile[0]);
     // D1 liefert ein BLOB als Liste von Zahlen. Das Umwandeln kostet Rechenzeit, von der es
     // kostenlos nur 10 ms je Anfrage gibt: Ob das reicht, zeigt erst der Betrieb.
-    if (bild) return new Response(new Uint8Array(bild.daten), { headers: { "Content-Type": bild.art, "Cache-Control": "private, max-age=31536000" } });
+    if (bild) return new Response(new Uint8Array(bild.daten), { headers: { "Content-Type": bild.art } });
   }
   throw new Fehler(404, "Gibt es nicht");
 }
@@ -169,7 +172,7 @@ export default {
       antwort = Response.json({ fehler: e.message }, { status: e.status ?? 500 });
     }
     antwort.headers.set("X-Zeilen", `${db.gelesen}/${db.geschrieben}`);
-    if (!antwort.headers.has("Cache-Control")) antwort.headers.set("Cache-Control", "no-store");
+    antwort.headers.set("Cache-Control", "no-store");
     return antwort;
   },
 };

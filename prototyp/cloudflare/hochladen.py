@@ -32,7 +32,8 @@ dazugeben und 20 Minuten köcheln lassen."""
 
 
 def anfrage(basis, methode, pfad, daten, art="application/json", zugang=None):
-    kopf = {"Content-Type": art}
+    # Eigener Name, weil Cloudflare den von urllib auf manchen Seiten abweist.
+    kopf = {"Content-Type": art, "User-Agent": "koch-prototyp"}
     if zugang:
         kopf["Authorization"] = f"Bearer {zugang}"
     if art == "application/json":
@@ -89,7 +90,7 @@ def main():
                           {"einladung": teil.removeprefix("einladung="), "geraet": f"Skript auf {platform.system()}"})
         ZUGANG.write_text(json.dumps({"adresse": basis, "zugang": antwort["zugang"]}), encoding="utf-8")
     if not ZUGANG.exists():
-        sys.exit("Noch kein Zugang. Erst `node werkzeug.mjs einladen Skript`, dann mit --einladung LINK aufrufen.")
+        sys.exit("Noch kein Zugang. Erst `node werkzeug.mjs einladen Erna`, dann mit --einladung LINK aufrufen.")
     gemerkt = json.loads(ZUGANG.read_text(encoding="utf-8"))
     basis, zugang = gemerkt["adresse"], gemerkt["zugang"]
 

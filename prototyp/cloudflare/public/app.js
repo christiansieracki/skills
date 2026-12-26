@@ -6,10 +6,18 @@ const FRAGEN_ALLE = 10_000;
 const installiert = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 // Alles, was dieses Gerät sich merkt. Haken landen erst hier und dann beim Serverteil.
-const m = Object.assign(
+// Browser und installierte App können sich denselben Speicher teilen und zugleich offen sein.
+// Deshalb liest jede Änderung ihn frisch: Sonst überschriebe die eine die Haken der anderen.
+const lies = () => Object.assign(
   { zugang: null, stand: 0, eintraege: {}, warten: [], getippt: 0, angekommen: 0, anfragen: 0, gelesen: 0, geschrieben: 0, seit: Date.now() },
   JSON.parse(localStorage.getItem("koch-prototyp") ?? "{}"));
-const merke = () => localStorage.setItem("koch-prototyp", JSON.stringify(m));
+let m = lies();
+function merke(aendern) {
+  m = lies();
+  aendern(m);
+  localStorage.setItem("koch-prototyp", JSON.stringify(m));
+}
+addEventListener("storage", () => { m = lies(); zeige(); });
 
 const zustand = { "Geöffnet": installiert ? "als installierte App" : "im Browser" };
 document.querySelector(".wo").textContent = installiert ? "in der installierten App" : "im Browser";
@@ -62,8 +70,7 @@ async function api(methode, pfad, { json, weg } = {}) {
     credentials: weg === "speicher" ? "omit" : "same-origin",
   });
   const [gelesen, geschrieben] = (antwort.headers.get("X-Zeilen") ?? "0/0").split("/").map(Number);
-  m.anfragen++; m.gelesen += gelesen; m.geschrieben += geschrieben;
-  merke();
+  merke((m) => { m.anfragen++; m.gelesen += gelesen; m.geschrieben += geschrieben; });
   if (!antwort.ok) {
     const { fehler } = await antwort.json().catch(() => ({ fehler: `HTTP ${antwort.status}` }));
     throw Object.assign(new Error(fehler), { status: antwort.status });
@@ -80,7 +87,7 @@ async function pruefeZugang() {
   };
   const ueberCookie = await probe("cookie");
   const ueberSpeicher = m.zugang ? await probe("speicher") : new Error("nichts gespeichert");
-  const text = (e) => (e instanceof Error ? `nein (${e.message})` : `ja (Gerät ${e.nr}, ${e.person})`);
+  const text = (e) => (e instanceof Error ? `nein (${e.message})` : `ja (Zugang ${e.nr}, ${e.person})`);
   zustand["Zugang im Cookie"] = text(ueberCookie);
   zustand["Zugang im Speicher"] = text(ueberSpeicher);
   zustand["Geprüft"] = new Date().toLocaleString("de-DE");
@@ -96,8 +103,7 @@ async function pruefeZugang() {
 }
 
 function gesperrt(grund) {
-  m.eintraege = {}; m.stand = 0; m.warten = [];
-  merke();
+  merke((m) => { m.eintraege = {}; m.stand = 0; m.warten = []; });
   el("drin").hidden = true;
   el("einladen").hidden = false;
   el("rezepte").replaceChildren();
@@ -109,14 +115,15 @@ el("einloesen").onclick = async () => {
   const einladung = el("link").value.split("einladung=").pop().trim();
   const geraet = (/iPhone|iPad|Android|Windows|Mac/.exec(navigator.userAgent)?.[0] ?? "Gerät") + (installiert ? " (App)" : " (Browser)");
   try {
-    m.zugang = (await (await api("POST", "/einloesen", { json: { einladung, geraet } })).json()).zugang;
-    m.getippt = m.angekommen = 0;
-    merke();
+    const { zugang } = await (await api("POST", "/einloesen", { json: { einladung, geraet } })).json();
+    merke((m) => { m.zugang = zugang; m.getippt = m.angekommen = 0; });
     history.replaceState(null, "", "/");
     melde();
     if (await pruefeZugang()) abgleich();
   } catch (e) { melde(e.message); }
 };
+
+el("linkkopieren").onclick = () => navigator.clipboard.writeText(el("link").value).then(() => melde("Link kopiert."), (e) => melde(e.message));
 
 el("einladung").onclick = async () => {
   try {
@@ -128,7 +135,7 @@ el("einladung").onclick = async () => {
   } catch (e) { melde(e.message); }
 };
 
-el("geraete").onclick = async () => {
+el("zugaengezeigen").onclick = async () => {
   try {
     const zugaenge = await (await api("GET", "/zugaenge")).json();
     el("zugaenge").replaceChildren(...zugaenge.map((z) => {
@@ -136,7 +143,7 @@ el("geraete").onclick = async () => {
       li.textContent = `${z.nr}: ${z.person}, ${z.geraet} `;
       knopf.textContent = z.gesperrt_am ? "gesperrt" : "Sperren";
       knopf.disabled = !!z.gesperrt_am;
-      knopf.onclick = async () => { await api("POST", `/sperren/${z.nr}`).catch((e) => melde(e.message)); el("geraete").click(); };
+      knopf.onclick = async () => { await api("POST", `/sperren/${z.nr}`).catch((e) => melde(e.message)); el("zugaengezeigen").click(); };
       li.append(knopf);
       return li;
     }));
@@ -146,10 +153,11 @@ el("geraete").onclick = async () => {
 // ---------- Einkaufsliste ----------
 
 function aendere(eintrag, text, abgehakt) {
-  m.eintraege[eintrag] ??= { kennung: eintrag, text, abgehakt, person: "", geraet: "" };
-  m.warten.push({ kennung: crypto.randomUUID(), eintrag, text, abgehakt, am: Date.now() });
-  m.getippt++;
-  merke();
+  merke((m) => {
+    m.eintraege[eintrag] ??= { kennung: eintrag, text, abgehakt, person: "", geraet: "", stand: 0 };
+    m.warten.push({ kennung: crypto.randomUUID(), eintrag, text, abgehakt, am: Date.now() });
+    m.getippt++;
+  });
   zeige();
 }
 
@@ -161,16 +169,21 @@ async function abgleich() {
     while (m.warten.length) {
       const teil = m.warten.slice(0, 20);
       const { angekommen } = await (await api("POST", "/aenderungen", { json: { jetzt: Date.now(), aenderungen: teil } })).json();
-      m.angekommen += angekommen;
-      m.warten = m.warten.slice(teil.length);
-      // Bis der Stand vom Server da ist, zeigt die Liste den eigenen Haken.
-      for (const a of teil) if (m.eintraege[a.eintrag]) m.eintraege[a.eintrag].abgehakt = a.abgehakt;
-      merke();
+      if (angekommen !== teil.length) throw new Error(`nur ${angekommen} von ${teil.length} Änderungen angekommen`);
+      const geschickt = new Set(teil.map((a) => a.kennung));
+      merke((m) => {
+        const uebrig = m.warten.filter((a) => !geschickt.has(a.kennung));
+        m.angekommen += m.warten.length - uebrig.length;
+        m.warten = uebrig;
+        // Bis der Stand vom Server da ist, zeigt die Liste den eigenen Haken.
+        for (const a of teil) if (m.eintraege[a.eintrag]) m.eintraege[a.eintrag].abgehakt = a.abgehakt;
+      });
     }
     const { stand, eintraege } = await (await api("GET", `/liste?seit=${m.stand}`)).json();
-    for (const e of eintraege) m.eintraege[e.kennung] = e;
-    m.stand = stand;
-    merke();
+    merke((m) => {
+      for (const e of eintraege) if (e.stand >= (m.eintraege[e.kennung]?.stand ?? 0)) m.eintraege[e.kennung] = e;
+      m.stand = Math.max(m.stand, stand);
+    });
     zustand["Zuletzt abgeglichen"] = new Date().toLocaleTimeString("de-DE");
     melde();
   } catch (e) {

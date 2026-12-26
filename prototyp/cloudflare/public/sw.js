@@ -1,9 +1,9 @@
 // PROTOTYP, zum Wegwerfen (#92). Hält nur die Seite selbst vor, nie Antworten aus /api/.
-const VORRAT = "koch-prototyp-1";
+const ZWISCHENSPEICHER = "koch-prototyp-1";
 const DATEIEN = ["/", "/app.js", "/manifest.webmanifest", "/symbol.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VORRAT).then((c) => c.addAll(DATEIEN)));
+  e.waitUntil(caches.open(ZWISCHENSPEICHER).then((c) => c.addAll(DATEIEN)));
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
@@ -14,7 +14,7 @@ self.addEventListener("fetch", (e) => {
   e.respondWith((async () => {
     try {
       const antwort = await fetch(e.request);
-      if (antwort.ok) await (await caches.open(VORRAT)).put(url.pathname, antwort.clone());
+      if (antwort.ok) await (await caches.open(ZWISCHENSPEICHER)).put(url.pathname, antwort.clone());
       return antwort;
     } catch {
       return (await caches.match(url.pathname)) ?? caches.match("/");

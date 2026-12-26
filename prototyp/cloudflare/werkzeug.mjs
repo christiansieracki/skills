@@ -44,7 +44,7 @@ export const datenbank = (ort, sql) => wrangler(["d1", "execute", NAME, ort, "--
 export const schema = (ort) => wrangler(["d1", "execute", NAME, ort, "--yes", "--file", "schema.sql"], { still: true });
 
 // Ein Aufruf von wrangler dauert Sekunden, deshalb mehrere Einladungen auf einmal.
-export function lade(ort, ...personen) {
+export function neueEinladungen(ort, ...personen) {
   const neu = personen.map(({ person, tage = 7 }) => {
     const geheimnis = randomBytes(32).toString("hex");
     const hash = createHash("sha256").update(geheimnis).digest("hex");
@@ -78,10 +78,10 @@ const befehle = {
     writeFileSync(ADRESSE, adresse.startsWith("http") ? adresse : `https://${adresse}`);
     console.log("Weiter mit: node werkzeug.mjs einladen <Name>");
   },
-  async einladen(person = "Test") {
+  async einladen(person = "Erna") {
     if (!existsSync(ADRESSE)) throw new Error("Erst: node werkzeug.mjs ausliefern");
     // Hinter dem #, damit das Geheimnis nie in einer Anfrage oder einem Protokoll steht.
-    const link = `${readFileSync(ADRESSE, "utf8").trim()}/#einladung=${lade("--remote", { person })[0]}`;
+    const link = `${readFileSync(ADRESSE, "utf8").trim()}/#einladung=${neueEinladungen("--remote", { person })[0]}`;
     console.log(await qrcode.toString(link, { type: "terminal", small: true }));
     console.log(`Einladung für ${person}, gilt einmal und sieben Tage:\n${link}`);
   },
@@ -90,12 +90,6 @@ const befehle = {
     wrangler(["d1", "info", NAME]);
     console.log(JSON.parse(datenbank("--remote",
       "SELECT (SELECT COUNT(*) FROM aenderung) AS aenderungen, (SELECT COUNT(*) FROM bild) AS bilder, (SELECT SUM(LENGTH(daten)) FROM bild) AS bytes_bilder"))[0].results);
-  },
-  lokal() {
-    lokaleKonfig();
-    schema("--local");
-    console.log(`Einladung: ${LOKALE_ADRESSE}/#einladung=${lade("--local", { person: "Test" })[0]}`);
-    wrangler(["dev", "--port", "8787"]);
   },
 };
 
