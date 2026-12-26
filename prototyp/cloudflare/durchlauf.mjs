@@ -81,7 +81,7 @@ try {
   const heim = `${process.cwd()}/.lokal/heim`;
   mkdirSync(heim, { recursive: true });
   const skript = (...args) => spawnSync("python", ["hochladen.py", ...args], { encoding: "utf8", env: { ...process.env, USERPROFILE: heim, HOME: heim, PYTHONUTF8: "1" } });
-  for (const [kennung, kb, ...rest] of [["re-990001", "400", "--einladung", `${basis}/#einladung=${einladungen[2]}`], ["re-990002", "1900"]]) {
+  for (const [kennung, kb, ...rest] of [["re-990001", "400", "--einladung", `${basis}/#einladung=${einladungen[2]}`], ["re-990002", "1500"]]) {
     const lauf = skript("--kennung", kennung, "--bild-kb", kb, ...rest);
     if (lauf.status !== 0) console.log(lauf.stdout, lauf.stderr);
     const bild = await ruf("GET", `/bilder/${kennung}.png`, { zugang: b });

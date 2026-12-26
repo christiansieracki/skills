@@ -78,7 +78,7 @@ def erfundenes_bild(kilobyte):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--einladung", help="Link aus `node werkzeug.mjs einladen`, nur beim ersten Mal")
-    p.add_argument("--bild", type=Path, help="eigenes Bild statt des erfundenen, unter 2 MB")
+    p.add_argument("--bild", type=Path, help="eigenes Bild statt des erfundenen, unter 1,49 MB")
     p.add_argument("--bild-kb", type=int, default=400, help="ungefähre Größe des erfundenen Bilds (Vorgabe: 400)")
     p.add_argument("--kennung", default=KENNUNG, help=f"Vorgabe: {KENNUNG}")
     a = p.parse_args()

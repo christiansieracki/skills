@@ -19,7 +19,7 @@ Alle Befehle laufen in diesem Ordner.
 auf diesem Rechner durch: Einladung genau einmal, auch wenn zwei Geräte sie
 gleichzeitig einlösen; abgelaufene Einladung; gesperrter Zugang; 100 Haken von
 zwei Geräten gleichzeitig, die Hälfte davon verspätet; Hochladen mit 400 KB
-und 1,9 MB. Das sagt nichts über Cloudflare und nichts über Handys. Darum geht
+und 1,4 MB. Das sagt nichts über Cloudflare und nichts über Handys. Darum geht
 es ab hier.
 
 ## 1. Konto anlegen
@@ -56,7 +56,9 @@ alle Rezepte, deshalb vor den Handys:
 node durchlauf.mjs --remote
 ```
 
-Scheitert dabei ein Bild mit HTTP 503 oder „exceeded resource limits“, reicht
+Bilder liegen als Base64-Text in der Datenbank. Als BLOB brauchte ein Bild mit
+1,8 MB beim Laden 50 ms Rechenzeit und beim Hochladen 80 ms, weil D1 es als
+Liste von Zahlen liefert. Scheitert trotzdem ein Bild mit HTTP 503 oder „exceeded resource limits“, reicht
 die Rechenzeit nicht (10 ms je Anfrage). Das ist ein Ergebnis: Bilder müssten
 dann woanders liegen als in der Datenbank.
 
@@ -130,11 +132,11 @@ python hochladen.py --einladung "LINK"
 ```
 
 Danach ohne `--einladung`. Auf beiden Geräten „Rezepte holen“. Zusätzlich ein
-Bild knapp unter der Grenze und ein eigenes Foto. Es muss unter 1,99 MB bleiben,
+Bild knapp unter der Grenze und ein eigenes Foto. Es muss unter 1,49 MB bleiben,
 sonst kommt HTTP 413; das Verkleinern übernimmt später das Plugin:
 
 ```powershell
-python hochladen.py --kennung re-990002 --bild-kb 1900
+python hochladen.py --kennung re-990002 --bild-kb 1500
 ```
 
 ```powershell
@@ -160,7 +162,7 @@ Anfragen und Rechenzeit (CPU time) stehen im Dashboard beim Worker
 | Was | Grenze | Bekannt |
 |---|---|---|
 | Anfragen | 100.000 am Tag, Dateien der App zählen nicht | offene Liste: 360 je Stunde und Gerät |
-| Rechenzeit | 10 ms je Anfrage | misst nur der Betrieb |
+| Rechenzeit | 10 ms je Anfrage | Liste 1 ms; Bild mit 1,4 MB laden 3 ms, hochladen 13 ms (gemessen am 26.12.2026) |
 | gelesene Zeilen | 5 Mio. am Tag | Nachfrage ohne Neues: 3 |
 | geschriebene Zeilen | 100.000 am Tag | steht auf jedem Gerät unter „Verbraucht“ |
 | Platz | 500 MB je Datenbank, 5 GB im Konto | Bilder zählen mit ihrer Größe |

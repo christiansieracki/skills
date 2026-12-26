@@ -4,7 +4,7 @@
 const TAG = 24 * 60 * 60 * 1000;
 const EINLADUNG_GILT = 7 * TAG;
 const ZUGANG_COOKIE_SEKUNDEN = 400 * 24 * 60 * 60; // mehr lassen Browser nicht zu
-const BILD_GRENZE = 1_990_000; // D1 erlaubt 2.000.000 Byte für die ganze Zeile
+const BILD_GRENZE = 1_490_000; // D1 erlaubt 2.000.000 Byte für die ganze Zeile, Base64 braucht ein Drittel mehr
 
 class Fehler extends Error {
   constructor(status, text) { super(text); this.status = status; }
@@ -117,7 +117,7 @@ async function bildHochladen(anfrage, db, pfad, rezept) {
   // Ein Bild je Rezept reicht hier, ein neues ersetzt das alte.
   await db.stapel(["DELETE FROM bild WHERE rezept = ?", rezept], [
     "INSERT INTO bild VALUES (?, ?, ?, ?)",
-    pfad, rezept, anfrage.headers.get("Content-Type") ?? "application/octet-stream", daten]);
+    pfad, rezept, anfrage.headers.get("Content-Type") ?? "application/octet-stream", new Uint8Array(daten).toBase64()]);
   return Response.json({ pfad, bytes: daten.byteLength });
 }
 
@@ -154,9 +154,9 @@ async function beantworte(anfrage, db) {
   if (url.pathname.startsWith("/api/bilder/")) {
     if (anfrage.method === "PUT") return bildHochladen(anfrage, db, teile[0], url.searchParams.get("rezept"));
     const [bild] = await db.zeilen("SELECT art, daten FROM bild WHERE pfad = ?", teile[0]);
-    // D1 liefert ein BLOB als Liste von Zahlen. Das Umwandeln kostet Rechenzeit, von der es
-    // kostenlos nur 10 ms je Anfrage gibt: Ob das reicht, zeigt erst der Betrieb.
-    if (bild) return new Response(new Uint8Array(bild.daten), { headers: { "Content-Type": bild.art } });
+    // Als Text, weil D1 ein BLOB als Liste von Zahlen liefert: Das kostete im Betrieb 10 ms bei
+    // 400 KB und 50 ms bei 1,8 MB, und kostenlos gibt es nur 10 ms je Anfrage.
+    if (bild) return new Response(Uint8Array.fromBase64(bild.daten), { headers: { "Content-Type": bild.art } });
   }
   throw new Fehler(404, "Gibt es nicht");
 }
