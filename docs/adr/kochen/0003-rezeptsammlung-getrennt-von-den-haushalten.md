@@ -1,24 +1,23 @@
 # Die Rezeptsammlung liegt getrennt von den Daten der Haushalte
 
 Mehrere Haushalte kochen aus denselben Rezepten, planen und kaufen aber jeder
-für sich. Deshalb gibt es zwei Arten von Datenorten: eine gemeinsame
-Rezeptsammlung mit Rezepten, Erschließung und Quellen, und je Haushalt einen
-eigenen Ort für Speiseplan, Einkaufsliste, Kochprotokoll, Bewertungen,
-Mahlzeiten und Grundvorrat. Jeder Haushalt legt seine Daten auf sein eigenes
-OneDrive und teilt sie nur unter sich. Die App kennt genau zwei Orte: die
-Rezeptsammlung und den eigenen Haushalt.
+für sich. Deshalb gibt es eine gemeinsame Rezeptsammlung mit Rezepten,
+Erschließung und Quellen, und je Haushalt eigene Daten: Speiseplan,
+Einkaufsliste, Kochprotokoll, Bewertungen, Mahlzeiten und Grundvorrat. Wer
+einen Zugang hat, sieht die Rezeptsammlung und den eigenen Haushalt, sonst
+nichts. Dafür sorgt der Serverteil bei jeder Anfrage, nicht die App.
 
 ## Considered Options
 
 - **Ein Ordner pro Haushalt mit eigenen Rezepten.** Verworfen: Jeder Haushalt
   müsste dieselben Bücher selbst importieren.
-- **Alles in einem Ordner, Haushalte als Unterordner.** Verworfen: Dann läge
-  jeder Speiseplan auf dem OneDrive eines anderen, und jeder Haushalt könnte
-  die Daten der anderen lesen.
+- **Jeder Haushalt hält seine Daten auf seinem eigenen OneDrive.** So war es
+  geplant, damit niemand die Daten eines anderen auch nur verwahrt. Entfällt
+  mit ADR 0004: Jeder Haushalt bräuchte sonst ein eigenes Konto beim Anbieter.
 
 ## Consequences
 
 Was ein Haushalt gekocht und bewertet hat, sieht kein anderer, und Vorschläge
-richten sich nur nach dem eigenen Kochprotokoll. Ein Skill, der den Speiseplan
-füllt, erreicht nur Haushalte, deren Daten auf dem Rechner synchronisiert sind,
-auf dem er läuft.
+richten sich nur nach dem eigenen Kochprotokoll. Der Betreiber könnte die Daten
+technisch einsehen und sagt das den Haushalten vorher. Claude erreicht nur den
+Haushalt, zu dem sein Zugang gehört.

@@ -1,20 +1,20 @@
 # Im App-Repo stehen keine personenbezogenen Daten
 
-Das Repo der Koch-App ist öffentlich, weil GitHub Pages es so kostenlos
-ausliefert. Deshalb steht darin nichts, was einer Person oder dem Haushalt
-gehört: keine Anmeldedaten, Passwörter, Tokens oder Schlüssel, keine Namen,
-Mailadressen oder Microsoft-Konten der Personen in den Haushalten und keine
-Freigabelinks, weder zur Rezeptsammlung noch zu den Daten eines Haushalts. Öffentlich ist nur der Code und die
-Kennung der Entra-Registrierung. Diese Kennung ist bei einer App im Browser
-kein Geheimnis, eine solche App hat auch keinen geheimen Schlüssel.
+Das Repo der Koch-App ist privat, wird aber behandelt, als wäre es öffentlich.
+Darin steht nichts, was einer Person oder einem Haushalt gehört: keine
+Passwörter, Schlüssel, Einladungen oder Zugänge, keine Namen oder Mailadressen
+und keine Rezepte aus gekauften Büchern. Ein privates Repo schützt nur, solange
+niemand es öffentlich stellt oder teilt; diese Regel schützt auch dann.
 
-Alles, was einen Haushalt beschreibt, liegt bei seinen Daten auf OneDrive.
-Die beiden Links, die ein Gerät braucht, um Rezeptsammlung und Haushalt zu
-finden, gibt die Person beim ersten Start ein, per QR-Code oder Einfügen, und
-sie bleiben auf dem Gerät. Testdaten im App-Repo sind erfunden.
+Was einen Haushalt beschreibt, liegt in der Datenbank der App. Schlüssel, die
+der Serverteil braucht, stehen in den Einstellungen beim Anbieter. Testdaten im
+Repo sind erfunden.
 
 ## Considered Options
 
-- **Privates Repo mit Hosting bei Cloudflare Pages oder Netlify.** Verworfen:
-  Ein privates Repo schützt nur, solange niemand es öffentlich stellt. Die
-  Regel „nichts Persönliches ins Repo“ schützt auch dann.
+- **Öffentliches Repo über GitHub Pages.** So war es geplant, weil GitHub Pages
+  eine App nur aus einem öffentlichen Repo kostenlos ausliefert. Entfällt, seit
+  Cloudflare sie ausliefert (ADR 0004).
+- **Sich auf das private Repo verlassen und echte Daten zum Testen einchecken.**
+  Verworfen: Was einmal in der Geschichte eines Repos steht, bekommt man kaum
+  wieder heraus.

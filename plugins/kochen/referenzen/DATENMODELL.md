@@ -1,19 +1,24 @@
 # Datenmodell
 
-Maßgeblich für das Plugin und die App. Was hier steht, schreibt das Plugin,
-prüft `scripts/pruefen.py` und liest die App. Weicht eines davon ab, gilt
-dieses Dokument, und das Abweichende wird nachgezogen. Die Begriffe stehen im
-Glossar, `glossary.md` daneben.
+Maßgeblich für die Rezeptsammlung. Was hier steht, schreibt das Plugin, prüft
+`scripts/pruefen.py` und lädt das Plugin in die App hoch. Weicht eines davon
+ab, gilt dieses Dokument, und das Abweichende wird nachgezogen. Die Begriffe
+stehen im Glossar, `glossary.md` daneben.
 
-## Zwei Arten von Datenorten
+## Wo die Daten liegen
 
-Es gibt eine **Rezeptsammlung** für alle Haushalte und je **Haushalt** einen
-eigenen Ort auf seinem OneDrive (ADR 0003 unter `docs/adr/kochen/`). Beide
-erkennt man an ihrer Markerdatei. Die Skripte suchen sie ab dem Ordner, in dem
-sie aufgerufen werden, aufwärts, oder nehmen den Ordner aus `--wurzel`. Wie der
-Ordner heißt und wo OneDrive ihn ablegt, ist damit gleich.
+Die **Rezeptsammlung** ist ein Ordner auf dem Rechner des Erfassers und dort
+maßgeblich. Die App zeigt eine Kopie, die das Plugin hochlädt: Rezepte mit
+Erschließung, Quellen und Bilder. `sicherungen/` lädt es nicht hoch.
 
-### Rezeptsammlung
+Was ein **Haushalt** erzeugt, liegt nur in der Datenbank der App: Personen,
+Mahlzeiten, Grundvorrat, Speiseplan, Einkaufsliste und Kochprotokoll, ebenso
+die **Vormerkungen**. Wie das aussieht, beschreibt das App-Repo, nicht dieses
+Dokument (ADR 0003 und 0004 unter `docs/adr/kochen/`).
+
+Die Skripte erkennen die Rezeptsammlung an ihrer Markerdatei. Sie suchen sie ab
+dem Ordner, in dem sie aufgerufen werden, aufwärts, oder nehmen den Ordner aus
+`--wurzel`. Wie er heißt und wo er liegt, ist damit gleich.
 
 ```
 Rezeptsammlung/
@@ -23,39 +28,24 @@ Rezeptsammlung/
   quellen/                 eine Quelle je Datei
   bilder/                  Bilder der Rezepte, Cover der Quellen
   sicherungen/             Sicherungskopien der Webseiten
-  index/                   der Index je Erfasser, erzeugt
-  vormerkungen/            Vormerkungen der Haushalte
 ```
 
-### Haushalt
+Sie legt `scripts/anlegen.py` an. Es überschreibt nie eine vorhandene Datei und
+kann deshalb gefahrlos ein zweites Mal laufen.
 
-```
-Haushalt/
-  haushalt.json            Markerdatei mit Personen, Mahlzeiten, Grundvorrat
-  README.md
-  speiseplan/              eine Datei je Tag
-  kochprotokoll/           eine Datei je Eintrag
-```
+## Markerdatei und Formatversion
 
-Beides legt `scripts/anlegen.py` an. Es überschreibt nie eine vorhandene Datei
-und kann deshalb gefahrlos ein zweites Mal laufen.
+Die Markerdatei `rezeptsammlung.json` ist JSON in UTF-8. Sie trägt
+`formatversion`, eine ganze Zahl. Dieses Plugin kennt Formatversion **1**.
 
-## Markerdateien und Formatversion
-
-Beide Markerdateien sind JSON in UTF-8, damit die App sie ohne Umweg liest.
-Beide tragen `formatversion`, eine ganze Zahl. Dieses Plugin kennt
-Formatversion **1**.
-
-**Ist die Formatversion neuer, als Plugin oder App kennen, schreiben sie
-nichts in diesen Ordner** und sagen im Klartext, dass sie aktualisiert werden
-müssen. `pruefen.py` prüft dann auch nicht, denn es kennt die neuen Regeln
+**Ist die Formatversion neuer, als das Plugin kennt, schreibt es nichts in
+diesen Ordner**, lädt nichts hoch und sagt im Klartext, dass es aktualisiert
+werden muss. `pruefen.py` prüft dann auch nicht, denn es kennt die neuen Regeln
 nicht. Eine höhere Formatversion gibt es nur, wenn sich das Datenmodell so
 ändert, dass ein älteres Plugin falsch schreiben würde.
 
 Ein Feld, das hier nicht steht, ist ein Verstoß. So fällt ein Tippfehler wie
 `portion` statt `portionen` auf, statt stillschweigend ignoriert zu werden.
-
-### `rezeptsammlung.json`
 
 ```json
 {
@@ -75,47 +65,6 @@ Ein Feld, das hier nicht steht, ist ein Verstoß. So fällt ein Tippfehler wie
 | `erfasser` | ja | Liste der Erfasser, anfangs leer |
 | `erfasser[].name` | ja | Name, einmalig in der Liste |
 | `erfasser[].nummer` | ja | **Erfassernummer**, zwei Ziffern als Text, etwa `"01"`, einmalig |
-
-### `haushalt.json`
-
-```json
-{
-  "formatversion": 1,
-  "name": "Haushalt Beispiel",
-  "personen": [
-    { "name": "Anna", "konto": "anna@example.com" },
-    { "name": "Ben", "konto": null }
-  ],
-  "mahlzeiten": [
-    { "kennung": "fruehstueck", "name": "Frühstück", "personen": 2 },
-    { "kennung": "mittag", "name": "Mittagessen", "personen": 2 },
-    { "kennung": "abend", "name": "Abendessen", "personen": 2 }
-  ],
-  "grundvorrat": ["Salz", "Pfeffer", "Öl"]
-}
-```
-
-| Feld | Pflicht | Inhalt |
-|---|---|---|
-| `formatversion` | ja | ganze Zahl ab 1 |
-| `name` | ja | Name des Haushalts |
-| `personen` | ja | mindestens eine Person |
-| `personen[].name` | ja | Name, einmalig im Haushalt |
-| `personen[].konto` | nein | Microsoft-Konto, mit dem die Person sich in der App anmeldet; `null` oder weggelassen für eine Person ohne Konto, etwa ein Kind. Sie zählt bei der Personenzahl trotzdem mit. Ein Konto steht höchstens einmal da. |
-| `mahlzeiten` | ja | mindestens eine Mahlzeit, die es in diesem Haushalt gibt, in der Reihenfolge des Tages. Jede lässt sich an jedem Tag planen; welche an einem Tag gefüllt ist, entscheidet der Speiseplan. |
-| `mahlzeiten[].kennung` | ja | klein, ohne Leerzeichen, etwa `abend`; einmalig. Der Speiseplan verweist darauf. |
-| `mahlzeiten[].name` | ja | wie die App sie zeigt |
-| `mahlzeiten[].personen` | ja | Standard-Personenzahl, ganze Zahl ab 1 |
-| `grundvorrat` | ja | Zutaten, die immer im Haus sind, mit ihrem deutschen Namen wie in der normalisierten Zutatenliste; jede höchstens einmal. Darf leer sein. |
-
-`anlegen.py haushalt` braucht mindestens eine Person und lehnt einen Namen oder
-ein Konto ab, das zweimal kommt. Es legt die Mahlzeiten `fruehstueck`, `mittag`
-und `abend` an, jede mit so vielen Personen, wie es nennt, und den Grundvorrat
-Salz, Pfeffer, Öl. Alles Weitere trägt man in der Datei nach.
-
-Rezeptsammlung und Haushalt liegen in getrennten Ordnern. `anlegen.py` legt
-keine Markerdatei neben die der anderen Art, und `pruefen.py` prüft einen
-Ordner mit beiden nicht.
 
 ## Kennung
 
@@ -335,6 +284,5 @@ aufwärts.
 | Skript | Was es tut |
 |---|---|
 | `anlegen.py rezeptsammlung` | legt Markerdatei, README und Ordner einer Rezeptsammlung an, soweit sie fehlen |
-| `anlegen.py haushalt --name … --person Anna=anna@example.com --person Ben` | dasselbe für einen Haushalt; `--person` mindestens einmal, mit `=Konto` oder ohne |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |

@@ -17,7 +17,7 @@
       "name": "kochen",
       "displayName": "Kochen",
       "source": "./plugins/kochen",
-      "description": "Rezeptsammlung fuer mehrere Haushalte: Rezepte wortgetreu erfassen, zweisprachig erschliessen und gegen das Datenmodell pruefen. Arbeitet auf einem Markdown-Ordner auf OneDrive.",
+      "description": "Rezeptsammlung fuer mehrere Haushalte: Rezepte wortgetreu erfassen, zweisprachig erschliessen und gegen das Datenmodell pruefen. Arbeitet auf einem Markdown-Ordner auf dem eigenen Rechner.",
       "version": "0.1.0",
       "license": "MIT",
       "keywords": ["kochen", "rezepte", "speiseplan", "deutsch"],

@@ -20,17 +20,25 @@ _Avoid_: Karte, Rezeptkarte
 Eine Person, die mit dem Plugin **Rezepte** in die **Rezeptsammlung**
 importiert und **Vormerkungen** abarbeitet. Gehört wie jede Person zu einem
 **Haushalt**, erfasst aber für alle. Hat eine **Erfassernummer**, die in der
-Kennung jedes Rezepts steht, das sie erfasst hat.
+**Kennung** jedes Rezepts steht, das sie erfasst hat.
 _Avoid_: Sammler, Beiträger, Kurator, Pfleger, Importeur
 
 **Erschließung**:
 Die Angaben, die Claude beim Import neben das **Rezept** stellt, damit es sich
-finden, vorschlagen und einkaufen lässt: Küche, Gerichtart, Hauptzutaten,
+finden, vorschlagen und einkaufen lässt: Küche, **Gerichtart**, Hauptzutaten,
 Aufwand, Schlagworte und eine normalisierte Zutatenliste mit metrischen
 Mengen. Ist zweisprachig, Deutsch und Englisch, damit die Suche in beiden
 Sprachen über Rezepte beider Sprachen greift. Darf korrigiert werden, der
 Rezepttext nicht.
 _Avoid_: Metadaten, Tags, Anreicherung
+
+**Gerichtart**:
+Was ein **Rezept** auf dem Tisch ist, etwa Hauptgericht, Beilage, Suppe oder
+Dessert. Teil der **Erschließung**, aus einer festen Liste im Datenmodell; ein
+Rezept kann mehrere haben. Sagt nichts darüber, zu welcher **Mahlzeit** es
+geplant wird: Ein Rezept der Gerichtart Frühstück darf auch abends auf den
+Tisch.
+_Avoid_: Kategorie, Rezeptart, Gang
 
 **Quelle**:
 Ein Buch, eine Webseite oder ein Dokument, aus dem **Rezepte** stammen, als
@@ -89,3 +97,47 @@ _Avoid_: Historie, Verlauf, Logbuch
 Ein bis fünf Sterne, die eine Person im **Haushalt** einem **Rezept** im
 **Kochprotokoll** gibt. Gilt pro Person; für das Rezept zählt der Schnitt.
 _Avoid_: Rating, Note
+
+## Wer in die App kommt
+
+**Einladung**:
+Der Link oder QR-Code, mit dem eine Person ihr Gerät in ihren **Haushalt**
+bringt. Gilt einmal und nur sieben Tage. Jede Person im Haushalt darf
+einladen.
+_Avoid_: Freigabelink, Registrierung
+
+**Zugang**:
+Was ein Gerät hat, nachdem auf ihm eine **Einladung** eingelöst wurde. Gehört
+zu genau einer Person; wer Handy und Tablet nutzt, hat zwei. Lässt sich einzeln
+sperren.
+_Avoid_: Konto, Login, Anmeldung
+
+**Betreiber**:
+Die eine Person, in deren Konto beim Anbieter die App läuft. Legt **Haushalte**
+an, lädt deren erste Person ein und hilft, wenn ein Haushalt keinen **Zugang**
+mehr hat. Könnte technisch die Daten aller Haushalte einsehen. Ist nicht
+dasselbe wie ein **Erfasser**, auch wenn es dieselbe Person sein kann.
+_Avoid_: Admin, Administrator
+
+## Wie die Daten abgelegt sind
+
+**Kennung**:
+Das unveränderliche Zeichen, an dem ein **Rezept** oder eine **Quelle** zu
+erkennen ist, auch wenn sich der Titel oder der Dateiname ändert. Enthält die
+**Erfassernummer**, damit zwei **Erfasser** nie dieselbe vergeben, etwa
+`re-010001`. Auch die **Mahlzeiten** eines **Haushalts** haben eine, etwa
+`abend`; sie gilt nur in diesem Haushalt.
+_Avoid_: ID, Rezeptnummer, Schlüssel
+
+**Markerdatei**:
+Die Datei, an der das Plugin den Ordner der **Rezeptsammlung** erkennt, gleich
+wie er heißt und wo er liegt. Darin stehen die **Erfasser** und die
+**Formatversion**.
+_Avoid_: Konfigurationsdatei, Einstellungsdatei
+
+**Formatversion**:
+Die Zahl in der **Markerdatei**, die sagt, nach welcher Fassung des Datenmodells
+die **Rezeptsammlung** geschrieben ist. Ist sie neuer, als das Plugin kennt,
+schreibt es nichts und sagt, dass es aktualisiert werden muss. Hat nichts mit
+der Version des Plugins zu tun.
+_Avoid_: Schemaversion, Datenversion, Version (allein)

@@ -1,4 +1,4 @@
-"""Prüft `pruefen.py` gegen künstliche Rezeptsammlungen und Haushalte.
+"""Prüft `pruefen.py` gegen künstliche Rezeptsammlungen.
 
     <python> -m unittest discover -s plugins/kochen/tests
 
@@ -13,9 +13,9 @@ import copy
 import unittest
 
 from arbeitsordner import (
-    FORMATVERSION, HAUSHALT, HAUSHALT_MARKER, QUELLE_BUCH, QUELLE_DOKUMENT, QUELLE_WEBSEITE,
+    FORMATVERSION, QUELLE_BUCH, QUELLE_DOKUMENT, QUELLE_WEBSEITE,
     REZEPT_BUCH, REZEPT_EIGEN, REZEPT_WEBSEITE, SAMMLUNG, SAMMLUNG_MARKER,
-    fuehre_aus, haushalt, inhalt, rezeptsammlung, schreibe, schreibe_json, verstoesse,
+    fuehre_aus, inhalt, rezeptsammlung, schreibe, verstoesse,
 )
 
 BUCH = "rezepte/re-010001-kichererbsencurry.md"
@@ -166,12 +166,6 @@ class SauberePruefung(unittest.TestCase):
         self.assertEqual(verstoesse(lauf.stdout), [])
         self.assertIn("3 Rezepte", lauf.stdout)
         self.assertIn("3 Quellen", lauf.stdout)
-        self.assertIn("Keine Verstöße", lauf.stdout)
-
-    def test_ein_sauberer_haushalt_besteht(self):
-        lauf = fuehre_aus("pruefen.py", "--wurzel", haushalt(self))
-
-        self.assertEqual(lauf.returncode, 0, lauf.stdout + lauf.stderr)
         self.assertIn("Keine Verstöße", lauf.stdout)
 
     def test_eine_frisch_angelegte_rezeptsammlung_besteht(self):
@@ -325,24 +319,9 @@ class EinzelneDatei(unittest.TestCase):
         self.assertIn("rezepte/", lauf.stdout + lauf.stderr)
 
 
-class Markerdateien(unittest.TestCase):
-
-    def pruefe_marker(self, bauen, marker, aendern, erwartet):
-        daten = copy.deepcopy(marker)
-        aendern(daten)
-        wurzel = bauen(self, marker=daten)
-
-        lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
-
-        meldungen = verstoesse(lauf.stdout)
-        self.assertEqual(lauf.returncode, 1, lauf.stdout + lauf.stderr)
-        self.assertEqual(len(meldungen), 1, meldungen)
-        self.assertTrue(meldungen[0].startswith(erwartet), meldungen)
+class Markerdatei(unittest.TestCase):
 
     def test_rezeptsammlung(self):
-        def sammlung(test, marker):
-            return rezeptsammlung(test, marker=marker, mit_beispielen=False)
-
         faelle = [
             ("formatversion fehlt", lambda d: d.pop("formatversion"), "formatversion:"),
             ("formatversion kein int", lambda d: d.update(formatversion="1"), "formatversion:"),
@@ -355,30 +334,16 @@ class Markerdateien(unittest.TestCase):
         ]
         for name, aendern, feld in faelle:
             with self.subTest(name):
-                self.pruefe_marker(sammlung, SAMMLUNG, aendern, f"{SAMMLUNG_MARKER}: {feld}")
+                marker = copy.deepcopy(SAMMLUNG)
+                aendern(marker)
+                wurzel = rezeptsammlung(self, marker=marker, mit_beispielen=False)
 
-    def test_haushalt(self):
-        faelle = [
-            ("keine Personen", lambda d: d.update(personen=[]), "personen:"),
-            ("Person ohne Namen", lambda d: d["personen"][0].pop("name"), "personen[1].name:"),
-            ("konto leer", lambda d: d["personen"][1].update(konto=""), "personen[2].konto:"),
-            ("Name doppelt", lambda d: d["personen"][1].update(name="Person Eins"),
-             "personen[2].name:"),
-            ("keine Mahlzeiten", lambda d: d.update(mahlzeiten=[]), "mahlzeiten:"),
-            ("Personenzahl null", lambda d: d["mahlzeiten"][0].update(personen=0),
-             "mahlzeiten[1].personen:"),
-            ("Mahlzeit nur an Wochentagen", lambda d: d["mahlzeiten"][1].update(tage=["sa"]),
-             "mahlzeiten[2].tage:"),
-            ("Mahlzeit ohne Namen", lambda d: d["mahlzeiten"][0].pop("name"),
-             "mahlzeiten[1].name:"),
-            ("Mahlzeit doppelt", lambda d: d["mahlzeiten"][1].update(kennung="mittag"),
-             "mahlzeiten[2].kennung:"),
-            ("grundvorrat kein Text", lambda d: d.update(grundvorrat=["Salz", 3]),
-             "grundvorrat[2]:"),
-        ]
-        for name, aendern, feld in faelle:
-            with self.subTest(name):
-                self.pruefe_marker(haushalt, HAUSHALT, aendern, f"{HAUSHALT_MARKER}: {feld}")
+                lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+
+                meldungen = verstoesse(lauf.stdout)
+                self.assertEqual(lauf.returncode, 1, lauf.stdout + lauf.stderr)
+                self.assertEqual(len(meldungen), 1, meldungen)
+                self.assertTrue(meldungen[0].startswith(f"{SAMMLUNG_MARKER}: {feld}"), meldungen)
 
     def test_markerdatei_kein_json(self):
         wurzel = rezeptsammlung(self, mit_beispielen=False)
@@ -388,16 +353,6 @@ class Markerdateien(unittest.TestCase):
 
         self.assertNotEqual(lauf.returncode, 0)
         self.assertIn("kein gültiges JSON", lauf.stdout + lauf.stderr)
-
-    def test_beide_markerdateien_in_einem_ordner(self):
-        wurzel = rezeptsammlung(self)
-        schreibe_json(wurzel / HAUSHALT_MARKER, HAUSHALT)
-
-        lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
-
-        self.assertEqual(lauf.returncode, 2, lauf.stdout + lauf.stderr)
-        self.assertIn(HAUSHALT_MARKER, lauf.stderr)
-        self.assertIn(SAMMLUNG_MARKER, lauf.stderr)
 
     def test_ohne_markerdatei(self):
         wurzel = rezeptsammlung(self)
@@ -412,20 +367,17 @@ class Markerdateien(unittest.TestCase):
 class NeuereFormatversion(unittest.TestCase):
 
     def test_prueft_nicht_und_sagt_dass_das_plugin_zu_alt_ist(self):
-        for name, bauen, marker in (("rezeptsammlung", rezeptsammlung, SAMMLUNG),
-                                    ("haushalt", haushalt, HAUSHALT)):
-            with self.subTest(name):
-                neuer = dict(marker, formatversion=FORMATVERSION + 1, neues_feld=True)
-                wurzel = bauen(self, marker=neuer)
-                vorher = inhalt(wurzel)
+        neuer = dict(SAMMLUNG, formatversion=FORMATVERSION + 1, neues_feld=True)
+        wurzel = rezeptsammlung(self, marker=neuer)
+        vorher = inhalt(wurzel)
 
-                lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+        lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
 
-                self.assertEqual(lauf.returncode, 2, lauf.stdout + lauf.stderr)
-                self.assertEqual(verstoesse(lauf.stdout), [])
-                self.assertIn(f"Formatversion {FORMATVERSION + 1}", lauf.stderr)
-                self.assertIn("/plugin update kochen@christiansieracki-skills", lauf.stderr)
-                self.assertEqual(inhalt(wurzel), vorher)
+        self.assertEqual(lauf.returncode, 2, lauf.stdout + lauf.stderr)
+        self.assertEqual(verstoesse(lauf.stdout), [])
+        self.assertIn(f"Formatversion {FORMATVERSION + 1}", lauf.stderr)
+        self.assertIn("/plugin update kochen@christiansieracki-skills", lauf.stderr)
+        self.assertEqual(inhalt(wurzel), vorher)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Prüft eine Rezeptsammlung oder einen Haushalt gegen das Datenmodell.
+"""Prüft eine Rezeptsammlung gegen das Datenmodell.
 
     <python> pruefen.py                       # Wurzel ab hier aufwärts suchen
     <python> pruefen.py --wurzel PFAD         # Wurzel vorgeben
     <python> pruefen.py rezepte/re-010001-curry.md   # nur diese Datei(en)
 
-In einer Rezeptsammlung prüft es die Markerdatei, jedes Rezept unter
-`rezepte/` und jede Quelle unter `quellen/`. In einem Haushalt prüft es die
-Markerdatei. Jeder Verstoß steht in einer Zeile mit Datei und Feld:
+Es prüft die Markerdatei, jedes Rezept unter `rezepte/` und jede Quelle unter
+`quellen/`. Jeder Verstoß steht in einer Zeile mit Datei und Feld:
 
     - rezepte/re-010001-curry.md: portionen: muss eine ganze Zahl ab 1 sein, steht da: 0
 
@@ -29,11 +28,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
-    AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, HAUSHALT_MARKER, QUELLE_PREFIX,
-    QUELLENARTEN, REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch,
-    FrontmatterFehler, kennung_am_dateinamen, konsole_vorbereiten,
-    lies_frontmatter, lies_marker, pruefe_formatversion, pruefe_getrennt,
-    suche_wurzel, zerlege_kennung,
+    AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, QUELLE_PREFIX, QUELLENARTEN,
+    REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler,
+    kennung_am_dateinamen, konsole_vorbereiten, lies_frontmatter, lies_marker,
+    pruefe_formatversion, suche_wurzel, zerlege_kennung,
 )
 
 REZEPT_FELDER = {
@@ -48,13 +46,11 @@ QUELLE_FELDER = {
 }
 ZUTAT_FELDER = {"de", "en", "menge", "einheit"}
 SAMMLUNG_FELDER = {"formatversion", "name", "erfasser"}
-HAUSHALT_FELDER = {"formatversion", "name", "personen", "mahlzeiten", "grundvorrat"}
 
 SPRACHE = re.compile(r"[a-z]{2}")
 NUMMER = re.compile(r"\d{2}")
 DATUM = re.compile(r"\d{4}-\d{2}-\d{2}")
 ADRESSE = re.compile(r"https?://\S+")
-MAHLZEIT = re.compile(r"[a-z][a-z0-9-]*")
 
 FEHLT = "fehlt"
 
@@ -117,14 +113,14 @@ class Pruefung:
         if feld in daten and not text(daten[feld]):
             self.melde(datei, feld, f"muss Text sein, steht da: {zeige(daten[feld])}")
 
-    def ganze_zahl(self, datei: str, daten: dict, feld: str, pflicht: bool,
-                   vorn: str = "") -> int | None:
+    def ganze_zahl(self, datei: str, daten: dict, feld: str,
+                   pflicht: bool) -> int | None:
         wert = daten.get(feld)
         if wert is None:
             if pflicht:
-                self.melde(datei, vorn + feld, FEHLT)
+                self.melde(datei, feld, FEHLT)
         elif not ganzzahl(wert) or wert < 1:
-            self.melde(datei, vorn + feld, f"muss eine ganze Zahl ab 1 sein, steht da: {zeige(wert)}")
+            self.melde(datei, feld, f"muss eine ganze Zahl ab 1 sein, steht da: {zeige(wert)}")
         else:
             return wert
         return None
@@ -421,7 +417,7 @@ def pruefe_quelle(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> None
 
 
 # --------------------------------------------------------------------------
-# Markerdateien
+# Markerdatei
 # --------------------------------------------------------------------------
 
 def pruefe_formatversion_feld(p: Pruefung, datei: str, daten: dict) -> None:
@@ -432,16 +428,15 @@ def pruefe_formatversion_feld(p: Pruefung, datei: str, daten: dict) -> None:
         p.melde(datei, "formatversion", f"muss eine ganze Zahl ab 1 sein, steht da: {zeige(version)}")
 
 
-def eintraege(p: Pruefung, datei: str, daten: dict, feld: str, felder: set[str],
-              mindestens_einer: bool) -> list[tuple[str, dict]]:
-    """Die Einträge einer Liste von Objekten, je mit ihrer Stelle wie `personen[2]`."""
+def eintraege(p: Pruefung, datei: str, daten: dict, feld: str,
+              felder: set[str]) -> list[tuple[str, dict]]:
+    """Die Einträge einer Liste von Objekten, je mit ihrer Stelle wie `erfasser[2]`."""
     werte = daten.get(feld)
     if werte is None:
         p.melde(datei, feld, FEHLT)
         return []
-    if not isinstance(werte, list) or (mindestens_einer and not werte):
-        p.melde(datei, feld, "muss eine Liste mit mindestens einem Eintrag sein"
-                if mindestens_einer else "muss eine Liste sein")
+    if not isinstance(werte, list):
+        p.melde(datei, feld, "muss eine Liste sein")
         return []
     ergebnis = []
     for i, eintrag in enumerate(werte, start=1):
@@ -469,7 +464,7 @@ def pruefe_sammlung_marker(p: Pruefung, daten: dict) -> set[str]:
     p.pflichttext(datei, daten, "name")
     nummern: dict = {}
     namen: dict = {}
-    for stelle, erfasser in eintraege(p, datei, daten, "erfasser", {"name", "nummer"}, False):
+    for stelle, erfasser in eintraege(p, datei, daten, "erfasser", {"name", "nummer"}):
         name = p.pflichttext(datei, erfasser, "name", vorn=f"{stelle}.")
         if name is not None:
             einmalig(p, datei, f"{stelle}.name", name, namen, "Der Name")
@@ -482,54 +477,6 @@ def pruefe_sammlung_marker(p: Pruefung, daten: dict) -> set[str]:
         else:
             einmalig(p, datei, f"{stelle}.nummer", nummer, nummern, "Die Nummer")
     return set(nummern)
-
-
-def pruefe_haushalt_marker(p: Pruefung, daten: dict) -> None:
-    datei = HAUSHALT_MARKER
-    p.nur_bekannte(datei, daten, HAUSHALT_FELDER)
-    pruefe_formatversion_feld(p, datei, daten)
-    p.pflichttext(datei, daten, "name")
-
-    namen: dict = {}
-    konten: dict = {}
-    for stelle, person in eintraege(p, datei, daten, "personen", {"name", "konto"}, True):
-        name = p.pflichttext(datei, person, "name", vorn=f"{stelle}.")
-        if name is not None:
-            einmalig(p, datei, f"{stelle}.name", name, namen, "Der Name")
-        konto = person.get("konto")
-        if konto is not None:
-            if not text(konto):
-                p.melde(datei, f"{stelle}.konto", "muss das Microsoft-Konto sein oder null für "
-                                                  f"eine Person ohne Konto, steht da: {zeige(konto)}")
-            else:
-                einmalig(p, datei, f"{stelle}.konto", konto, konten, "Das Konto")
-
-    kennungen: dict = {}
-    for stelle, mahlzeit in eintraege(p, datei, daten, "mahlzeiten",
-                                      {"kennung", "name", "personen"}, True):
-        kennung = mahlzeit.get("kennung")
-        if kennung is None:
-            p.melde(datei, f"{stelle}.kennung", FEHLT)
-        elif not isinstance(kennung, str) or not MAHLZEIT.fullmatch(kennung):
-            p.melde(datei, f"{stelle}.kennung", "muss klein geschrieben sein, ohne Leerzeichen, "
-                                                f"etwa abend, steht da: {zeige(kennung)}")
-        else:
-            einmalig(p, datei, f"{stelle}.kennung", kennung, kennungen, "Die Mahlzeit")
-        p.pflichttext(datei, mahlzeit, "name", vorn=f"{stelle}.")
-        p.ganze_zahl(datei, mahlzeit, "personen", pflicht=True, vorn=f"{stelle}.")
-
-    grundvorrat = daten.get("grundvorrat")
-    if grundvorrat is None:
-        p.melde(datei, "grundvorrat", FEHLT)
-    elif not isinstance(grundvorrat, list):
-        p.melde(datei, "grundvorrat", f"muss eine Liste sein, steht da: {zeige(grundvorrat)}")
-    else:
-        gesehen: dict = {}
-        for i, zutat in enumerate(grundvorrat, start=1):
-            if not text(zutat):
-                p.melde(datei, f"grundvorrat[{i}]", f"muss Text sein, steht da: {zeige(zutat)}")
-            else:
-                einmalig(p, datei, f"grundvorrat[{i}]", zutat, gesehen, "Die Zutat")
 
 
 # --------------------------------------------------------------------------
@@ -603,7 +550,7 @@ def pruefe_sammlung(p: Pruefung, marker: dict, nur: set[str] | None) -> tuple[in
 
 def main() -> int:
     konsole_vorbereiten()
-    ap = argparse.ArgumentParser(description="Rezeptsammlung oder Haushalt gegen das Datenmodell prüfen")
+    ap = argparse.ArgumentParser(description="Rezeptsammlung gegen das Datenmodell prüfen")
     ap.add_argument("--wurzel", type=Path, default=None)
     ap.add_argument("dateien", nargs="*", type=Path,
                     help="nur diese Rezepte oder Quellen prüfen")
@@ -611,17 +558,15 @@ def main() -> int:
 
     if a.wurzel is not None:
         wurzel = a.wurzel.expanduser().resolve()
-        if not ((wurzel / SAMMLUNG_MARKER).is_file() or (wurzel / HAUSHALT_MARKER).is_file()):
-            print(f"In {wurzel} liegt weder {SAMMLUNG_MARKER} noch {HAUSHALT_MARKER}.",
-                  file=sys.stderr)
+        if not (wurzel / SAMMLUNG_MARKER).is_file():
+            print(f"In {wurzel} liegt keine {SAMMLUNG_MARKER}.", file=sys.stderr)
             return 2
     else:
         start = a.dateien[0].resolve().parent if a.dateien else Path.cwd()
-        wurzel = suche_wurzel(SAMMLUNG_MARKER, HAUSHALT_MARKER, start=start)
+        wurzel = suche_wurzel(start)
         if wurzel is None:
-            print(f"Keine {SAMMLUNG_MARKER} und keine {HAUSHALT_MARKER} gefunden. Das Skript "
-                  f"in der Rezeptsammlung oder im Haushalt starten oder den Pfad mit --wurzel "
-                  f"angeben.", file=sys.stderr)
+            print(f"Keine {SAMMLUNG_MARKER} gefunden. Das Skript in der Rezeptsammlung starten "
+                  f"oder den Pfad mit --wurzel angeben.", file=sys.stderr)
             return 2
 
     nur = None
@@ -646,26 +591,15 @@ def main() -> int:
 
     p = Pruefung(wurzel)
     try:
-        pruefe_getrennt(wurzel)
-        if (wurzel / SAMMLUNG_MARKER).is_file():
-            marker = lies_marker(wurzel / SAMMLUNG_MARKER)
-            pruefe_formatversion(marker, wurzel / SAMMLUNG_MARKER, schreiben=False)
-            anzahl_rezepte, anzahl_quellen = pruefe_sammlung(p, marker, nur)
-            print(f"Rezeptsammlung: {wurzel}")
-            print(f"Geprüft: {anzahl(anzahl_rezepte, 'Rezept', 'Rezepte')}, "
-                  f"{anzahl(anzahl_quellen, 'Quelle', 'Quellen')}")
-        if (wurzel / HAUSHALT_MARKER).is_file():
-            if nur is not None:
-                print(f"{HAUSHALT_MARKER}: In einem Haushalt gibt es keine Rezepte oder Quellen "
-                      f"zu prüfen.", file=sys.stderr)
-                return 2
-            marker = lies_marker(wurzel / HAUSHALT_MARKER)
-            pruefe_formatversion(marker, wurzel / HAUSHALT_MARKER, schreiben=False)
-            pruefe_haushalt_marker(p, marker)
-            print(f"Haushalt: {wurzel}")
+        marker = lies_marker(wurzel / SAMMLUNG_MARKER)
+        pruefe_formatversion(marker, wurzel / SAMMLUNG_MARKER, schreiben=False)
     except Abbruch as grund:
         print(grund, file=sys.stderr)
         return 2
+    anzahl_rezepte, anzahl_quellen = pruefe_sammlung(p, marker, nur)
+    print(f"Rezeptsammlung: {wurzel}")
+    print(f"Geprüft: {anzahl(anzahl_rezepte, 'Rezept', 'Rezepte')}, "
+          f"{anzahl(anzahl_quellen, 'Quelle', 'Quellen')}")
 
     if not p.verstoesse:
         print("\nKeine Verstöße.")

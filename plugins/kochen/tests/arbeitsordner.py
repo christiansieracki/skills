@@ -1,8 +1,8 @@
-"""Baut künstliche Rezeptsammlungen und Haushalte im Temp-Verzeichnis.
+"""Baut künstliche Rezeptsammlungen im Temp-Verzeichnis.
 
 Die Tests rufen die Skripte so auf, wie ein Skill es tut: über die
-Kommandozeile, mit `--wurzel` auf einen Ordner hier. Die echten Daten auf
-OneDrive werden dabei nie angefasst.
+Kommandozeile, mit `--wurzel` auf einen Ordner hier. Die echte
+Rezeptsammlung wird dabei nie angefasst.
 
 Die Ordner sind absichtlich klein: Markerdatei, eine Quelle je Art und ein
 Rezept je Fall. Wer einen weiteren Fall braucht, legt eine Datei dazu, statt
@@ -23,7 +23,6 @@ from pathlib import Path
 SKRIPTE = Path(__file__).resolve().parent.parent / "scripts"
 
 SAMMLUNG_MARKER = "rezeptsammlung.json"
-HAUSHALT_MARKER = "haushalt.json"
 
 # Die Formatversion, die dieses Plugin kennt. Sie steht hier noch einmal,
 # weil die Tests die Skripte nicht importieren.
@@ -36,20 +35,6 @@ SAMMLUNG = {
         {"name": "Erfasserin Eins", "nummer": "01"},
         {"name": "Erfasser Zwei", "nummer": "02"},
     ],
-}
-
-HAUSHALT = {
-    "formatversion": FORMATVERSION,
-    "name": "Testhaushalt",
-    "personen": [
-        {"name": "Person Eins", "konto": "person.eins@example.com"},
-        {"name": "Kind Eins", "konto": None},
-    ],
-    "mahlzeiten": [
-        {"kennung": "mittag", "name": "Mittagessen", "personen": 2},
-        {"kennung": "abend", "name": "Abendessen", "personen": 2},
-    ],
-    "grundvorrat": ["Salz", "Pfeffer", "Öl"],
 }
 
 QUELLE_BUCH = """\
@@ -252,7 +237,7 @@ def rezeptsammlung(test: unittest.TestCase, marker: dict | None = None,
     """Eine Rezeptsammlung mit drei Quellen und drei Rezepten, die alle bestehen."""
     wurzel = leerer_ordner(test) / "Rezeptsammlung"
     schreibe_json(wurzel / SAMMLUNG_MARKER, SAMMLUNG if marker is None else marker)
-    for name in ("rezepte", "quellen", "bilder", "sicherungen", "index", "vormerkungen"):
+    for name in ("rezepte", "quellen", "bilder", "sicherungen"):
         (wurzel / name).mkdir(parents=True, exist_ok=True)
     if mit_beispielen:
         schreibe(wurzel / "quellen" / "qu-010001-erfundenes-currybuch.md", QUELLE_BUCH)
@@ -263,13 +248,6 @@ def rezeptsammlung(test: unittest.TestCase, marker: dict | None = None,
         schreibe(wurzel / "rezepte" / "re-020001-omas-pfannkuchen.md", REZEPT_EIGEN)
         schreibe(wurzel / "sicherungen" / "re-010002.html", "<html></html>\n")
         (wurzel / "bilder" / "re-010002-1.jpg").write_bytes(b"\xff\xd8\xff\xd9")
-    return wurzel
-
-
-def haushalt(test: unittest.TestCase, marker: dict | None = None) -> Path:
-    """Ein Haushalt mit zwei Personen, zwei Mahlzeiten und Grundvorrat."""
-    wurzel = leerer_ordner(test) / "Haushalt"
-    schreibe_json(wurzel / HAUSHALT_MARKER, HAUSHALT if marker is None else marker)
     return wurzel
 
 

@@ -14,12 +14,11 @@ import re
 import sys
 from pathlib import Path
 
-# Die Formatversion, die dieses Plugin lesen und schreiben kann. Trägt eine
+# Die Formatversion, die dieses Plugin lesen und schreiben kann. Trägt die
 # Markerdatei eine höhere, schreibt kein Skript etwas in ihren Ordner.
 FORMATVERSION = 1
 
 SAMMLUNG_MARKER = "rezeptsammlung.json"
-HAUSHALT_MARKER = "haushalt.json"
 
 AKTUALISIEREN = "/plugin update kochen@christiansieracki-skills"
 
@@ -83,30 +82,21 @@ class Abbruch(Exception):
     """Ein Grund, nichts zu tun, im Klartext für den Erfasser."""
 
 
-def suche_wurzel(*marker: str, start: Path | None = None) -> Path | None:
-    """Sucht ab `start` aufwärts den nächsten Ordner, in dem einer der `marker` liegt.
+def suche_wurzel(start: Path | None = None) -> Path | None:
+    """Sucht ab `start` aufwärts den nächsten Ordner mit der Markerdatei.
 
-    Damit ist egal, wie der Ordner heißt und wo OneDrive ihn auf dem Rechner
-    ablegt, solange die Markerdatei mitwandert.
+    Damit ist egal, wie der Ordner heißt und wo er auf dem Rechner liegt,
+    solange die Markerdatei mitwandert.
     """
     p = (start or Path.cwd()).resolve()
     for kandidat in [p, *p.parents]:
-        if any((kandidat / name).is_file() for name in marker):
+        if (kandidat / SAMMLUNG_MARKER).is_file():
             return kandidat
     return None
 
 
-def pruefe_getrennt(wurzel: Path) -> None:
-    """Bricht ab, wenn in einem Ordner beide Markerdateien liegen (ADR 0003)."""
-    if (wurzel / SAMMLUNG_MARKER).is_file() and (wurzel / HAUSHALT_MARKER).is_file():
-        raise Abbruch(
-            f"In {wurzel} liegen {SAMMLUNG_MARKER} und {HAUSHALT_MARKER}. Rezeptsammlung "
-            f"und Haushalt gehören in getrennte Ordner; eine der beiden Dateien muss weg."
-        )
-
-
 def lies_marker(pfad: Path) -> dict:
-    """Liest eine Markerdatei. Bricht ab, wenn sie kein JSON-Objekt ist."""
+    """Liest die Markerdatei. Bricht ab, wenn sie kein JSON-Objekt ist."""
     try:
         daten = json.loads(pfad.read_text(encoding="utf-8"))
     except json.JSONDecodeError as fehler:
@@ -137,9 +127,8 @@ def pruefe_formatversion(daten: dict, pfad: Path, schreiben: bool) -> None:
             f"nichts an diesem Ordner. pruefen.py sagt, was an der Datei nicht stimmt."
         )
     if lesbar and version > FORMATVERSION:
-        art = "Die Rezeptsammlung" if pfad.name == SAMMLUNG_MARKER else "Der Haushalt"
         raise Abbruch(
-            f"{art} in {pfad.parent} hat die Formatversion {version}. Dieses "
+            f"Die Rezeptsammlung in {pfad.parent} hat die Formatversion {version}. Dieses "
             f"Plugin kennt nur bis Formatversion {FORMATVERSION} und ändert "
             f"deshalb nichts daran.\nBitte zuerst das Plugin aktualisieren:\n"
             f"  {AKTUALISIEREN}"

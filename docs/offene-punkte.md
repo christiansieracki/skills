@@ -90,19 +90,16 @@ Ziel: Welle 2, mit dem Zugriff auf Wissenskarten.
 
 ### Koch-Plugin: Was der Prototyp klären muss
 
-Aus dem Interview zum Koch-Plugin am 20.12.2026. Die App soll ohne eigenen
-Server über Microsoft Graph direkt auf OneDrive arbeiten. Belegt ist das nicht,
-`sharedWithMe` liefert seit November 2026 keine Daten mehr. Der Prototyp zum
-Wegwerfen klärt: Entra-Registrierung über einen kostenlosen Tenant; Anmeldung
-einer zweiten Person mit eigenem Microsoft-Konto; Lesen der Rezeptsammlung über
-ihren Freigabelink (`/shares/{link}/driveItem`); Schreiben in `vormerkungen\`,
-wenn die Sammlung sonst nur zum Lesen geteilt ist; Lesen und Schreiben der
-Daten eines Haushalts auf einem anderen OneDrive; ob ein Erfasser die geteilte
-Sammlung über „Zu ‚Meine Dateien‘ hinzufügen“ zuverlässig auf seinen Rechner
-synchronisiert. Hält das, kommt das ADR zur Architektur dazu, sonst eine
-gehostete Datenbank als Ausweichweg.
+Aus dem Interview zum Umzug der Koch-App am 26.12.2026. App, Serverteil und
+Datenbank sollen im kostenlosen Tarif von Cloudflare laufen (ADR 0004 unter
+`docs/adr/kochen/`). Belegt sind nur die Grenzen des Tarifs. Der Prototyp zum
+Wegwerfen klärt: ob die Registrierung ohne Zahlungskarte geht; ob Einladung und
+Zugang auf iPhone und Android halten, auch nach dem Installieren der App vom
+Browser auf den Startbildschirm; ob zwei Geräte gleichzeitig abhaken können,
+ohne dass ein Haken verloren geht; ob das Hochladen vom Rechner klappt, auch
+mit Bildern. Hält das nicht, sind private GitHub-Repos der Ausweichweg.
 
-Ziel: Koch-Welle zum Prototyp.
+Ziel: Koch-Welle zum Prototyp (#92).
 
 ## Bewusst nicht gebaut
 
@@ -125,8 +122,8 @@ Ziel: bewusst nicht. Auslöser: Mehrere Vormerkungen sind Videos.
 ### Koch-Plugin: Vorschläge über ein Sprachmodell in der App
 
 Die App schlägt über Suche und Filter auf der Erschließung vor, ohne
-Sprachmodell. Eines bräuchte einen eigenen Server für den API-Schlüssel und
-kostet pro Anfrage. Aus dem Interview zum Koch-Plugin am 20.12.2026.
+Sprachmodell. Den Schlüssel könnte der Serverteil halten, aber jede Anfrage
+kostet. Aus dem Interview zum Koch-Plugin am 20.12.2026.
 
 Ziel: bewusst nicht. Auslöser: Freie Wünsche wie „irgendwas Leichtes mit
 Kokos“ finden mit der Suche regelmäßig nichts Passendes.
@@ -747,16 +744,16 @@ Reihenfolge seit dem Ende der Welle zur Wissenskarte am 31.10.2026, wie in
 ### Koch-Plugin
 
 Festgelegt im Interview zum Koch-Plugin am 20.12.2026, unabhängig von der
-Reihenfolge beim Volleyball. Die App liegt in einem eigenen öffentlichen Repo.
+Reihenfolge beim Volleyball. Die App liegt in einem eigenen privaten Repo.
 
-1. Koch-Welle zum Prototyp: der Zugriff über Graph, zum Wegwerfen.
+1. Koch-Welle zum Prototyp: Cloudflare ausprobieren, zum Wegwerfen.
 2. Koch-Welle zum Datenmodell und Rezeptimport: `DATENMODELL.md`,
-   Markerdateien, Einzelimport aus Webseite, Foto und Stichpunkten samt
-   Erschließung und Index.
-3. Koch-Welle zum Lesen in der App: Suche und Vorschläge, Rezept, Speiseplan,
-   Bücherregal, offline.
+   Markerdatei, Einzelimport aus Webseite, Foto und Stichpunkten samt
+   Erschließung.
+3. Koch-Welle zum Lesen in der App: Hochladen, Suche und Vorschläge, Rezept,
+   Speiseplan, Bücherregal, offline.
 4. Koch-Welle zum Schreiben in der App: planen, gekocht, Bewertung,
-   Einkaufsliste, Vormerkungen.
+   Einkaufsliste, Vormerkungen, Haushalt verwalten, Datensicherung.
 5. Koch-Welle zum Speiseplan mit Claude: Tage vorplanen, Vormerkungen
    abarbeiten.
 6. Koch-Welle zum Sammelimport, zuerst über die Masterclass-Workbooks.
