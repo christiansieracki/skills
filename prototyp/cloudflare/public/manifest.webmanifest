@@ -1,0 +1,13 @@
+{
+  "name": "Koch-Prototyp",
+  "short_name": "Koch-Prototyp",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#cc6600",
+  "icons": [
+    { "src": "symbol.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

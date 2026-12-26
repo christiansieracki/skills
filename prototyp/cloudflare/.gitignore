@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.lokal/
+wrangler.jsonc
+package-lock.json
