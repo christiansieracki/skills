@@ -1,7 +1,7 @@
 """Bücher und ihre Seiten vergleichen.
 
 Nach „Die Quelle“ und „Duplikate“ im Datenmodell. `quelle.py` erkennt danach
-ein schon geführtes Buch und eine schon erfasste Seite, `pruefen.py` prüft
+ein schon geführtes Buch und ein schon erfasstes Rezept, `pruefen.py` prüft
 danach die ganze Sammlung.
 """
 
@@ -41,6 +41,11 @@ def _pruefziffer(zwoelf: str) -> str:
 def _worte(text: str) -> list[str]:
     """Die Wörter ohne Groß- und Kleinschreibung und Satzzeichen."""
     return re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold())
+
+
+def gleicher_titel(einer: str, anderer: str) -> bool:
+    """Ob zwei Rezepte gleich heißen, auch als „Kichererbsen-Curry“ und „Kichererbsencurry“."""
+    return "".join(_worte(einer)) == "".join(_worte(anderer))
 
 
 @dataclass(frozen=True)

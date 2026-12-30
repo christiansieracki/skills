@@ -280,11 +280,15 @@ class Verstoesse(unittest.TestCase):
         self.assertIn(QWEB, gemeldet[0])
 
     def test_dieselbe_seite_desselben_buchs_in_zwei_rezepten(self):
-        for seite, doppelt in (('"111-112"', True), ("113", False)):
-            with self.subTest(seite):
+        for seite, titel, doppelt in (('"111-112"', "Kichererbsen-Curry", True),
+                                      ('"111-112"', "KICHERERBSENCURRY", True),
+                                      ("112", "Raita", False),
+                                      ("113", "Kichererbsencurry", False)):
+            with self.subTest(f"{seite} {titel}"):
                 wurzel = rezeptsammlung(self)
                 schreibe(wurzel / "rezepte" / "re-010003-raita.md", REZEPT_BUCH
                          .replace("kennung: re-010001", "kennung: re-010003")
+                         .replace("titel: Kichererbsencurry", f"titel: {titel}")
                          .replace("seite: 112", f"seite: {seite}"))
 
                 lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)

@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adressen import ADRESSE, ohne_beiwerk, vergleichbar, webseite_von  # noqa: E402
-from buecher import SEITE_FORM, Buch, isbn_13, seiten  # noqa: E402
+from buecher import SEITE_FORM, Buch, gleicher_titel, isbn_13, seiten  # noqa: E402
 from kochdaten import (  # noqa: E402
     AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, QUELLE_PREFIX, QUELLENARTEN,
     REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler, erfasser_text,
@@ -588,21 +588,24 @@ def melde_doppelte_buecher(p: Pruefung, dateien: dict[str, tuple[dict, str] | No
 
 
 def melde_doppelte_seiten(p: Pruefung, dateien: dict[str, tuple[dict, str] | None]) -> None:
-    """Meldet jedes Rezept, von dessen Seite derselben Quelle es schon ein anderes gibt.
+    """Meldet jedes Rezept, das es aus derselben Quelle auf derselben Seite schon gibt.
 
     Zwei Dateien mit derselben Kennung zählen nicht, die meldet `melde_doppelte`.
     """
-    gesehen: dict[tuple[str, str], tuple[str, str]] = {}
+    gesehen: list[tuple[str, dict, set[str]]] = []
     for datei, gelesen in dateien.items():
         fm = gelesen[0] if gelesen else {}
-        quelle, seite, kennung = (fm.get(feld) for feld in ("quelle", "seite", "kennung"))
-        if quelle == EIGEN or not isinstance(quelle, str) or not isinstance(seite, (int, str)):
+        if fm.get("quelle") == EIGEN or not isinstance(fm.get("seite"), (int, str)):
             continue
-        for einzelne in sorted(seiten(seite) or ()):
-            schon, deren_kennung = gesehen.setdefault((quelle, einzelne), (datei, kennung))
-            if deren_kennung != kennung:
-                p.melde(datei, "seite", f"von dieser Seite derselben Quelle gibt es schon {schon}")
-                break
+        auf = seiten(fm["seite"]) or set()
+        schon = next((andere for andere, anderes, deren in gesehen
+                      if anderes.get("quelle") == fm.get("quelle") and deren & auf
+                      and anderes.get("kennung") != fm.get("kennung")
+                      and gleicher_titel(str(anderes.get("titel")), str(fm.get("titel")))), None)
+        if schon:
+            p.melde(datei, "seite", f"dieses Rezept von dieser Seite gibt es schon in {schon}")
+        else:
+            gesehen.append((datei, fm, auf))
 
 
 def pruefe_sammlung(p: Pruefung, marker: dict, nur: set[str] | None) -> tuple[int, int]:

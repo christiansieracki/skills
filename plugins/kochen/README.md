@@ -35,7 +35,7 @@ python -m pip install Pillow pillow-heif
 | `scripts/erfasser.py` | Trägt einen neuen Erfasser mit Namen und Nummer ein |
 | `scripts/kennung.py` | Gibt die nächste Kennung eines Erfassers aus, für ein Rezept oder eine Quelle |
 | `scripts/webseite.py` | Holt eine Rezeptseite mit Text, strukturierten Rezeptdaten und Bildern, erkennt eine schon erfasste Adresse und legt Sicherungskopie und Bilder ab |
-| `scripts/quelle.py` | Erkennt ein schon geführtes Buch an ISBN oder Titel und Autor und eine schon erfasste Seite |
+| `scripts/quelle.py` | Erkennt ein schon geführtes Buch an ISBN oder Titel und Autor und ein Rezept, das von derselben Seite schon erfasst ist |
 | `scripts/fotos.py` | Macht Fotos von Buchseiten lesbar, schneidet Bilder und Cover aus und legt sie ab |
 | `scripts/pruefen.py` | Prüft eine Rezeptsammlung gegen das Datenmodell |
 

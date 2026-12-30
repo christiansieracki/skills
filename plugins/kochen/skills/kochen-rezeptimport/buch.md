@@ -15,7 +15,7 @@ und 5 dazukommt.
   nur Titel und Autor müssen sein.
 
 Ein Import ergibt ein Rezept, auch wenn es über zwei Seiten geht. Zeigen die
-Fotos mehrere, frag, welches.
+Fotos mehrere, frag, welches zuerst kommt. Jedes weitere ist ein eigener Import.
 
 ## Die Fotos aufbereiten
 
@@ -43,7 +43,7 @@ wenn das Rezept nur mit dem Foto auf die zweite reicht. Ist sie auf dem Foto
 nicht zu sehen, frag danach.
 
 ```
-<python> "${CLAUDE_PLUGIN_ROOT}/scripts/quelle.py" buch --titel "<titel>" --autor "<autor>" --isbn <isbn> --seite <seite> --wurzel "<wurzel>"
+<python> "${CLAUDE_PLUGIN_ROOT}/scripts/quelle.py" buch --titel "<titel>" --autor "<autor>" --isbn <isbn> --seite <seite> --rezept "<titel des rezepts>" --wurzel "<wurzel>"
 ```
 
 Ohne ISBN fällt `--isbn` weg. `--isbn` bekommt nur die Ziffern und ein X am Ende.
@@ -51,10 +51,11 @@ Ohne ISBN fällt `--isbn` weg. `--isbn` bekommt nur die Ziffern und ein X am End
 | Rückgabe | Was du tust |
 |---|---|
 | 0, eine Quelle | Das Buch gibt es schon, das Rezept bekommt diese Kennung als `quelle`. |
+| 0, dahinter „anderes Rezept auf der Seite“ | Lies den Rezepttext der genannten Datei. Ist es dasselbe Gericht unter anderem Titel, gilt die Zeile zu Rückgabe 1. Sonst nenn dem Erfasser das vorhandene und frag, ob dieses dazukommen soll. |
 | 0, mehrere Quellen | Das sind Ausgaben desselben Buchs. Frag, welche er hat. Steht dort „schon erfasst“, gilt für sie die Zeile zu Rückgabe 1. |
 | 0, „noch keine“ | Das Buch wird bei „Schreiben“ als Quelle angelegt. Fehlen Cover, ISBN oder Standort noch, frag jetzt danach. |
 | 0, „noch keine“, darunter „Ähnlich“ | Vergleich mit den genannten Büchern: Untertitel, abgekürzter Vorname? Im Zweifel frag. Ist es dasselbe, ruf das Skript noch einmal mit Titel und Autor von dort auf. |
-| 1 | Die Seite ist schon erfasst. Nenn dem Erfasser das Rezept aus der Meldung und beende den Import, auch wenn dort ein anderes Gericht steht. |
+| 1 | Das Rezept ist schon erfasst. Nenn dem Erfasser, welches es ist, und beende den Import. |
 | 2 | Die Meldung nennt den Grund. Ist die ISBN ungültig, lies sie noch einmal vom Foto ab. Steht sie so im Buch, lass sie weg, auch in der Quelle. |
 
 ## Der Rezepttext

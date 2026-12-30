@@ -336,7 +336,8 @@ class Uebernehmen(FotosTest):
         self.assertEqual(lauf.returncode, 0, lauf.stdout + lauf.stderr)
 
         lauf = fuehre_aus("quelle.py", "buch", "--titel", "Suppenbuch", "--autor", "E. Beispiel",
-                          "--isbn", "978-0-306-40615-7", "--seite", "113", "--wurzel", self.wurzel)
+                          "--isbn", "978-0-306-40615-7", "--seite", "113", "--rezept",
+                          "Kichererbsencurry", "--wurzel", self.wurzel)
         self.assertEqual(lauf.returncode, 1, lauf.stdout)
         self.assertIn("re-010003", lauf.stderr)
 

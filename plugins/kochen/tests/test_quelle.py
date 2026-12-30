@@ -28,10 +28,10 @@ class BuchTest(unittest.TestCase):
         self.wurzel = rezeptsammlung(self)
 
     def suche(self, titel: str = TITEL, autor: str = AUTOR, isbn: str | None = None,
-              seite: str = "20", wurzel: Path | None = None):
+              seite: str = "20", rezept: str = "Kichererbsencurry", wurzel: Path | None = None):
         return fuehre_aus("quelle.py", "buch", "--titel", titel, "--autor", autor,
                           *(["--isbn", isbn] if isbn else []), "--seite", seite,
-                          "--wurzel", wurzel or self.wurzel)
+                          "--rezept", rezept, "--wurzel", wurzel or self.wurzel)
 
     def buch_ohne_isbn(self):
         schreibe(self.wurzel / "quellen" / "qu-010001-erfundenes-currybuch.md",
@@ -151,16 +151,20 @@ class SeiteSchonErfasst(BuchTest):
 
                 self.assertEqual(lauf.returncode, 1 if doppelt else 0, lauf.stdout + lauf.stderr)
 
-    def test_nennt_jedes_rezept_auf_der_seite(self):
-        schreibe(self.wurzel / "rezepte" / "re-020002-raita.md",
-                 REZEPT_BUCH.replace("re-010001", "re-020002").replace('"01"', '"02"')
-                 .replace("titel: Kichererbsencurry", "titel: Raita"))
+    def test_ein_anderes_rezept_auf_derselben_seite_ist_kein_duplikat(self):
+        # Zwei Dressings auf einer Seite. Genannt wird das vorhandene trotzdem:
+        # Ein falsch gelesener Titel sähe genauso aus.
+        lauf = self.suche(seite="112", rezept="Raita")
 
-        lauf = self.suche(seite="112")
+        self.assertEqual(lauf.returncode, 0, lauf.stderr)
+        quelle = next(z for z in lauf.stdout.splitlines() if z.startswith(GEFUNDEN))
+        self.assertIn("anderes Rezept", quelle)
+        self.assertIn("re-010001 „Kichererbsencurry“", quelle)
 
-        self.assertEqual(lauf.returncode, 1)
-        self.assertIn("Kichererbsencurry", lauf.stderr)
-        self.assertIn("Raita", lauf.stderr)
+    def test_derselbe_titel_in_anderer_schreibweise_ist_ein_duplikat(self):
+        lauf = self.suche(seite="112", rezept="KICHERERBSENCURRY!")
+
+        self.assertEqual(lauf.returncode, 1, lauf.stdout)
 
 
 class Ablehnen(BuchTest):
@@ -183,7 +187,7 @@ class Ablehnen(BuchTest):
                 self.assertIn("112-113", lauf.stderr)
 
     def test_eine_leere_angabe(self):
-        for angabe in ({"titel": " "}, {"autor": "?"}, {"seite": ""}):
+        for angabe in ({"titel": " "}, {"autor": "?"}, {"seite": ""}, {"rezept": ""}):
             with self.subTest(angabe):
                 lauf = self.suche(**angabe)
 
