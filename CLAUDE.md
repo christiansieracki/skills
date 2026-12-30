@@ -10,6 +10,16 @@ Sammelimports in `plugins/volleyball/agents/`, dazu die Referenzen in
 Rezeptimport, Datenmodell und Glossar in `plugins/kochen/referenzen/`, Skripte
 in `plugins/kochen/scripts/`.
 
+## Tests
+
+Tests laufen je Plugin: Wer nur `plugins/kochen/` ändert, lässt nur dessen
+Tests laufen, und umgekehrt. Beide laufen, wenn sich etwas ändert, das beide
+betrifft. Das gilt auch, wo ein Skill die ganze Testsuite verlangt.
+
+```
+python -m unittest discover -s plugins/<plugin>/tests
+```
+
 ## Agent skills
 
 ### Issue tracker
