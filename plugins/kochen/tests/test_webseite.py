@@ -213,6 +213,81 @@ class Holen(unittest.TestCase):
                 # Die Sicherungskopie öffnet ein Browser ohne die Antwort des Servers.
                 self.assertIn(rumpf, (self.zwischen / "seite.html").read_text(encoding="utf-8-sig"))
 
+    def test_ein_kaputtes_zeichen_verdirbt_nicht_die_ganze_seite(self):
+        faelle = [
+            ("UTF-8 mit abgeschnittenem Zeichen",
+             '<meta charset="utf-8"><meta name="description" content="K'.encode() + b"\xc3"
+             + '"><p>180 °C, ½ TL Öl</p>'.encode(), "text/html", "180 °C, ½ TL Öl\n"),
+            # Browser lesen ISO-8859-1 als Windows-1252.
+            ("Windows-1252 als ISO-8859-1", "<p>20–25 Minuten „Guten“ … 5 €</p>".encode("cp1252"),
+             "text/html; charset=iso-8859-1", "20–25 Minuten „Guten“ … 5 €\n"),
+        ]
+        for fall, inhalt_, art, erwartet in faelle:
+            with self.subTest(fall):
+                self.zwischen = leerer_ordner(self)
+
+                self.hole(Testseite(self).liefere("/oel", inhalt_, art))
+
+                self.assertEqual((self.zwischen / "seite.txt").read_text(encoding="utf-8"), erwartet)
+
+    def test_text_laeuft_nicht_zusammen(self):
+        self.hole(Testseite(self).liefere("/mengen", """
+            <p>1<sup>1</sup>/<sub>2</sub> cups</p><p>20 cm<sup>2</sup></p>
+            <label>200 g Mehl</label><label>2 Eier</label>
+            <p><span>200</span><span>g</span><span>Mehl</span><span>, gesiebt</span></p>"""))
+
+        self.assertEqual((self.zwischen / "seite.txt").read_text(encoding="utf-8"),
+                         "1 1/2 cups\n20 cm2\n200 g Mehl\n2 Eier\n200 g Mehl, gesiebt\n")
+
+    def test_findet_bilder_die_erst_der_browser_nachlaedt(self):
+        seite = Testseite(self)
+        for nr in range(1, 6):
+            seite.liefere(f"/{nr}.png", png(nr), "image/png")
+        adresse = seite.liefere("/bilder", """
+            <picture><source data-srcset="/x.png 300w, /1.png 1200w">
+              <img src="data:image/gif;base64,R0lGOD" alt="Teig"></picture>
+            <picture><source srcset="/2.png 1200w"><img src="/y.png"></picture>
+            <img width="0" height="0" src="/3.png">
+            <a href="/4.png"><img width="90" src="/klein.png" alt="Schritt 1"></a>
+            <img srcset="/5.png" src="/5.png">
+            <img width="16" src="/symbol.png"><img src="/herz.svg">""")
+
+        lauf = self.hole(adresse)
+
+        self.assertEqual([(self.zwischen / f"bild-{nr}.png").read_bytes() for nr in range(1, 6)],
+                         [png(nr) for nr in range(1, 6)], lauf.stdout + lauf.stderr)
+        self.assertNotIn("Nicht geladen", lauf.stdout)
+        # Was gar nicht erst versucht wurde, steht wenigstens als Zahl da.
+        self.assertIn("Übergangen: 2", lauf.stdout)
+
+    def test_liest_schritte_auch_in_seltener_form(self):
+        lauf = self.hole(Testseite(self).liefere("/schritte", """
+            <script type="application/ld+json">{"@type": "Recipe", "name": "Brot",
+            "recipeInstructions": [{"@type": "HowToStep", "text": ["Rühren.", "Backen."]},
+            {"@type": "HowToStep", "description": "Abkühlen."}]}</script>"""))
+
+        for zeile in ("  Rühren.", "  Backen.", "  Abkühlen."):
+            self.assertIn(zeile, lauf.stdout.splitlines(), lauf.stderr)
+
+    def test_eine_quelle_mit_kaputter_adresse_stoert_nicht(self):
+        _, adresse = pfannkuchenseite(self)
+        schreibe(self.wurzel / "quellen" / "qu-010002-beispielrezepte.md",
+                 QUELLE_WEBSEITE.replace("https://rezepte.example.com", "http://[x"))
+
+        lauf = self.hole(adresse)
+
+        self.assertEqual(lauf.returncode, 0, lauf.stderr)
+        self.assertIn("Quelle: noch keine", lauf.stdout)
+
+    def test_nimmt_keinen_zwischenordner_in_der_rezeptsammlung(self):
+        _, adresse = pfannkuchenseite(self)
+        self.zwischen = self.wurzel / "sicherungen" / "neu"
+
+        lauf = self.hole(adresse)
+
+        self.assertEqual(lauf.returncode, 2, lauf.stdout)
+        self.assertFalse(self.zwischen.exists())
+
     def test_eine_schon_erfasste_adresse_bricht_ab_bevor_etwas_abgerufen_wird(self):
         # re-010002 trägt https://rezepte.example.com/coconut-rice. Die gibt
         # es nicht: Ein Abruf endete mit einem anderen Grund.
@@ -241,6 +316,31 @@ class Holen(unittest.TestCase):
                 self.assertEqual(lauf.returncode, 1, lauf.stdout + lauf.stderr)
                 self.assertIn("re-010002", lauf.stderr)
                 self.assertFalse(self.zwischen.exists())
+
+    def test_merkt_sich_die_adresse_die_die_seite_als_ihre_angibt(self):
+        # Sonst käme das Rezept nach der Druckansicht ein zweites Mal herein.
+        seite = Testseite(self)
+        fremd = '<link rel="canonical" href="https://portal.example.com/pfannkuchen">'
+        start = '<link rel="canonical" href="/">'
+        eigen = '<link rel="canonical" href="/fluffy-pancakes?utm_medium=x">'
+        for fall, verweis, erwartet in (("eigene", eigen, "/fluffy-pancakes"),
+                                        ("andere Webseite", fremd, "/druck?id=7"),
+                                        ("nur die Startseite", start, "/druck?id=7")):
+            with self.subTest(fall):
+                self.zwischen = leerer_ordner(self)
+                lauf = self.hole(seite.liefere("/druck?id=7", PFANNKUCHEN.replace(
+                    "<title>", verweis + "<title>")))
+
+                self.assertIn(f"Adresse: {seite.wurzel}{erwartet}", lauf.stdout.splitlines(),
+                              lauf.stderr)
+
+    def test_vergleicht_auch_mit_einer_adresse_vor_einem_kommentar(self):
+        schreibe(self.wurzel / "rezepte" / "re-010002-coconut-rice.md", REZEPT_WEBSEITE.replace(
+            "/coconut-rice\n", "/coconut-rice  # vom Sommer\n"))
+
+        lauf = self.hole("https://rezepte.example.com/coconut-rice?srsltid=abc&igshid=2")
+
+        self.assertEqual(lauf.returncode, 1, lauf.stdout + lauf.stderr)
 
     def test_eine_andere_adresse_derselben_webseite_ist_kein_duplikat(self):
         seite = Testseite(self)
@@ -323,7 +423,8 @@ class Uebernehmen(unittest.TestCase):
     def test_die_ausgabe_ergibt_ein_rezept_das_die_pruefung_besteht(self):
         angaben = self.uebernimm("re-010003", "1", "2", "3").stdout
         schreibe(self.wurzel / "quellen" / "qu-010003.md",
-                 QUELLE_WEBSEITE.replace("qu-010002", "qu-010003"))
+                 QUELLE_WEBSEITE.replace("qu-010002", "qu-010003")
+                 .replace("https://rezepte.example.com", self.adresse.rsplit("/", 1)[0]))
         text = REZEPT_WEBSEITE.replace("re-010002\n", "re-010003\n").replace("qu-010002", "qu-010003")
         zeilen = [z for z in text.splitlines()
                   if not z.startswith(("adresse:", "sicherung:", "bilder:"))]
@@ -361,13 +462,17 @@ class Uebernehmen(unittest.TestCase):
                 self.assertNotIn("Traceback", lauf.stderr)
                 self.assertEqual(inhalt(self.wurzel), vorher)
 
-    def test_ein_ordner_ohne_geholte_seite(self):
-        self.zwischen = leerer_ordner(self)
+    def test_ein_ordner_ohne_vollstaendig_geholte_seite(self):
+        vorher = inhalt(self.wurzel)
+        for fehlt in ("bild-2.png", "seite.html", "seite.json"):
+            with self.subTest(fehlt):
+                (self.zwischen / fehlt).unlink()
 
-        lauf = self.uebernimm("re-010003")
+                lauf = self.uebernimm("re-010003", "1", "2")
 
-        self.assertEqual(lauf.returncode, 2, lauf.stdout)
-        self.assertIn("holen", lauf.stderr)
+                self.assertEqual(lauf.returncode, 2, lauf.stdout + lauf.stderr)
+                self.assertIn("holen", lauf.stderr)
+                self.assertEqual(inhalt(self.wurzel), vorher)
 
 
 if __name__ == "__main__":

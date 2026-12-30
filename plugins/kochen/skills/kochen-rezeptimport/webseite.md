@@ -52,12 +52,16 @@ Gericht, seine Zutaten oder einen Schritt zeigt, das fertige Gericht zuerst.
 Dasselbe Foto in mehreren Zuschnitten oder Größen kommt einmal, in der größten
 Datei. Logos, Porträts, Werbung und andere Rezepte bleiben weg.
 
+Zeigt keines davon das Gericht und die Ausgabe nennt „Übergangen“, such die
+Adresse des Bilds in `<zwischen>/seite.html` und nenn sie bei der Freigabe.
+
 Fertig, wenn jedes Bild übernommen oder aus einem dieser Gründe weggelassen ist.
 
 ## Zur Freigabe dazu
 
-- die Adresse, die Portionen, wie die Seite sie nennt, und die Zahl, die du
-  daraus machst
+- die Adresse aus der Ausgabe; sie kann von der genannten abweichen, etwa nach
+  einer Druckansicht
+- die Portionen, wie die Seite sie nennt, und die Zahl, die du daraus machst
 - die Quelle: die vorhandene mit Kennung, oder eine neue mit Titel, Startseite
   und Sprache
 - die Bilder mit Nummer und dem, was sie zeigen, und wie viele du weglässt

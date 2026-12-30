@@ -46,6 +46,9 @@ FAELLE_REZEPT = [
     ("adresse ist keine Adresse", WEB, REZEPT_WEBSEITE,
      "adresse: https://rezepte.example.com/coconut-rice", "adresse: rezepte.example.com",
      f"{WEB}: adresse:"),
+    ("adresse mit Zählparameter", WEB, REZEPT_WEBSEITE,
+     "adresse: https://rezepte.example.com/coconut-rice",
+     "adresse: https://rezepte.example.com/coconut-rice?utm_source=x", f"{WEB}: adresse:"),
     ("sicherung fehlt bei der Webseite", WEB, REZEPT_WEBSEITE,
      "sicherung: sicherungen/re-010002.html\n", "", f"{WEB}: sicherung:"),
     ("sicherung gibt es nicht", WEB, REZEPT_WEBSEITE,
@@ -246,6 +249,33 @@ class Verstoesse(unittest.TestCase):
         self.pruefe_faelle([("adresse keine Adresse", QWEB, QUELLE_WEBSEITE,
                              "adresse: https://rezepte.example.com", "adresse: 42",
                              f"{QWEB}: adresse:")])
+
+    def test_dieselbe_adresse_in_zwei_rezepten(self):
+        wurzel = rezeptsammlung(self)
+        schreibe(wurzel / "rezepte" / "re-010003-rice.md", REZEPT_WEBSEITE
+                 .replace("kennung: re-010002", "kennung: re-010003")
+                 .replace("https://rezepte.example.com/coconut-rice",
+                          "http://www.rezepte.example.com/coconut-rice/"))
+
+        lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+
+        gemeldet = verstoesse(lauf.stdout)
+        self.assertEqual(len(gemeldet), 1, lauf.stdout)
+        self.assertTrue(gemeldet[0].startswith("rezepte/re-010003-rice.md: adresse:"), gemeldet)
+        self.assertIn(WEB, gemeldet[0])
+
+    def test_dieselbe_webseite_in_zwei_quellen(self):
+        wurzel = rezeptsammlung(self)
+        schreibe(wurzel / "quellen" / "qu-010003.md", QUELLE_WEBSEITE
+                 .replace("qu-010002", "qu-010003")
+                 .replace("https://rezepte.example.com", "https://www.rezepte.example.com/start"))
+
+        lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+
+        gemeldet = verstoesse(lauf.stdout)
+        self.assertEqual(len(gemeldet), 1, lauf.stdout)
+        self.assertTrue(gemeldet[0].startswith("quellen/qu-010003.md: adresse:"), gemeldet)
+        self.assertIn(QWEB, gemeldet[0])
 
     def test_doppelte_kennung(self):
         wurzel = rezeptsammlung(self)

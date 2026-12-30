@@ -20,10 +20,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
-    KENNUNG, QUELLE_PREFIX, REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, erfasser_text,
-    finde_sammlung, konsole_vorbereiten,
+    KENNUNG, QUELLE_PREFIX, REZEPT_PREFIX, Abbruch, finde_sammlung, konsole_vorbereiten,
 )
-from pruefen import marker_zum_schreiben  # noqa: E402
+from pruefen import marker_zum_schreiben, verlange_erfasser  # noqa: E402
 
 LETZTE = 9999
 
@@ -50,9 +49,7 @@ def laufende_nummern(wurzel: Path, prefix: str, nummer: str) -> set[int]:
 def naechste_kennung(wurzel: Path, prefix: str, nummer: str) -> str:
     """Die höchste laufende Nummer des Erfassers plus eins."""
     marker = marker_zum_schreiben(wurzel)
-    if nummer not in {e["nummer"] for e in marker["erfasser"]}:
-        raise Abbruch(f"Die Erfassernummer {nummer} steht nicht in {wurzel / SAMMLUNG_MARKER}. "
-                      f"Eingetragen sind: {erfasser_text(marker)}")
+    verlange_erfasser(marker, nummer)
     laufend = max(laufende_nummern(wurzel, prefix, nummer), default=0) + 1
     if laufend > LETZTE:
         raise Abbruch(f"Erfasser {nummer} hat keine Kennung mehr frei, "

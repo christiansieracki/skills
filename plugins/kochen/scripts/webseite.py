@@ -15,13 +15,14 @@ Bilder unter der Kennung des Rezepts in die Rezeptsammlung und gibt die Felder
 schreibt es nicht.
 
 Rückgabe: 0 wenn es geklappt hat, 1 wenn die Adresse schon erfasst ist, 2 wenn
-es nicht ging. Bei 1 und 2 steht der Grund auf stderr, und es ist nichts
-geschrieben.
+es nicht ging. Bei 1 und 2 steht der Grund auf stderr, und in der
+Rezeptsammlung hat sich nichts geändert.
 """
 
 from __future__ import annotations
 
 import argparse
+import codecs
 import gzip
 import http.client
 import json
@@ -36,16 +37,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from adressen import (  # noqa: E402
+    ADRESSE, als_uri, eigene_adresse, vergleichbar, webseite_von,
+)
 from kochdaten import (  # noqa: E402
-    REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, finde_sammlung, konsole_vorbereiten,
+    REZEPT_PREFIX, Abbruch, finde_sammlung, konsole_vorbereiten,
     zerlege_kennung,
 )
-from pruefen import ADRESSE, marker_zum_schreiben  # noqa: E402
-from rezeptseite import Bild, Rezeptdaten, Seite, lies_rezeptdaten, lies_seite  # noqa: E402
+from pruefen import marker_zum_schreiben, verlange_erfasser  # noqa: E402
+from rezeptseite import MINDESTBREITE, Bild, Rezeptdaten, Seite, lies_rezeptdaten, lies_seite  # noqa: E402
 
 SEITE = "seite.html"
 SEITENTEXT = "seite.txt"
-ANGABEN = "seite.json"
+SEITENANGABEN = "seite.json"
 
 ZEITGRENZE = 20
 SEITE_HOECHSTENS = 20_000_000
@@ -55,47 +59,8 @@ BILDER_HOECHSTENS = 60
 KOPF = {"User-Agent": "Mozilla/5.0 (compatible; kochen-rezeptimport)"}
 
 
-# Parameter, die nur zählen, woher jemand kam, und an der Seite nichts ändern.
-ZAEHLPARAMETER = re.compile(r"utm_\w+|fbclid|gclid|mc_cid|mc_eid", re.I)
-
-
 class SchonErfasst(Abbruch):
     """Die Adresse gehört zu einem Rezept, das es schon gibt."""
-
-
-# --------------------------------------------------------------------------
-# Adressen
-# --------------------------------------------------------------------------
-
-def als_uri(adresse: str) -> str:
-    """Die Adresse mit maskierten Umlauten und Leerzeichen, wie ein Abruf sie braucht."""
-    teile = urllib.parse.urlsplit(adresse.strip())
-    host = teile.netloc if teile.netloc.isascii() else teile.netloc.encode("idna").decode("ascii")
-    frei = "%/:@!$&'()*+,;=~?"
-    return urllib.parse.urlunsplit((teile.scheme, host, urllib.parse.quote(teile.path, safe=frei),
-                                    urllib.parse.quote(teile.query, safe=frei), ""))
-
-
-def ohne_beiwerk(adresse: str) -> str:
-    """Die Adresse ohne Sprungmarke und ohne Zählparameter."""
-    teile = urllib.parse.urlsplit(adresse)
-    abfrage = "&".join(p for p in teile.query.split("&")
-                       if not ZAEHLPARAMETER.fullmatch(p.split("=")[0]))
-    return urllib.parse.urlunsplit(teile._replace(query=abfrage, fragment=""))
-
-
-def webseite_von(adresse: str) -> str:
-    """Woran eine Webseite zu erkennen ist: der Host, ohne `www.`."""
-    return urllib.parse.urlsplit(adresse).netloc.lower().removeprefix("www.")
-
-
-def vergleichbar(adresse: str) -> tuple[str, str, str]:
-    """Zwei Schreibweisen derselben Adresse ergeben hier dasselbe."""
-    try:
-        teile = urllib.parse.urlsplit(ohne_beiwerk(als_uri(adresse)))
-    except ValueError:
-        return "", adresse, ""
-    return webseite_von(adresse), urllib.parse.unquote(teile.path).rstrip("/"), teile.query
 
 
 # --------------------------------------------------------------------------
@@ -105,16 +70,15 @@ def vergleichbar(adresse: str) -> tuple[str, str, str]:
 def feld_im_text(text: str, feld: str) -> str:
     """Ein Feld aus dem rohen Text, damit auch eine Datei mit einem Verstoß an
     anderer Stelle zählt."""
-    m = re.search(rf"(?m)^{feld}:[ \t]*(.+?)\s*$", text)
+    m = re.search(rf"(?m)^{feld}:[ \t]*(\".*?\"|'.*?'|.+?)(?:\s+#.*)?\s*$", text)
     return m.group(1).strip("\"'") if m else ""
 
 
 def brich_ab_wenn_erfasst(wurzel: Path, *adressen: str) -> None:
-    gesucht = {vergleichbar(a) for a in adressen if a}
+    gesucht = {vergleichbar(a) for a in adressen} - {None}
     for pfad in sorted((wurzel / "rezepte").glob("*.md")):
         text = pfad.read_text(encoding="utf-8", errors="replace")
-        adresse = feld_im_text(text, "adresse")
-        if adresse and vergleichbar(adresse) in gesucht:
+        if vergleichbar(feld_im_text(text, "adresse")) in gesucht:
             raise SchonErfasst(
                 f"Diese Adresse ist schon erfasst: {feld_im_text(text, 'kennung')} "
                 f"„{feld_im_text(text, 'titel')}“, {pfad.relative_to(wurzel).as_posix()}")
@@ -177,18 +141,34 @@ def rufe_ab(adresse: str, hoechstens: int, von: str | None = None) -> Antwort:
         raise Abbruch(f"nicht abrufbar ({fehler or type(fehler).__name__})") from None
 
 
+def zeichensatz(name: str) -> str | None:
+    """Pythons Name für einen Zeichensatz, None für einen unbekannten.
+
+    ISO-8859-1 und ASCII heißen auf Webseiten Windows-1252, so liest es jeder Browser.
+    """
+    try:
+        gefunden = codecs.lookup(name).name
+    except LookupError:
+        return None
+    return "cp1252" if gefunden in ("iso8859-1", "ascii") else gefunden
+
+
 def als_text(antwort: Antwort) -> str:
     """Der Text in dem Zeichensatz, den die Seite nennt."""
     if antwort.inhalt.startswith(b"\xef\xbb\xbf"):
         return antwort.inhalt.decode("utf-8-sig", errors="replace")
     im_kopf = re.search(rb"charset=[\"']?([\w-]+)", antwort.inhalt[:4096], re.I)
-    for name in (antwort.zeichensatz, im_kopf and im_kopf.group(1).decode("ascii"), "utf-8"):
+    genannt = [zeichensatz(name) for name in
+               (antwort.zeichensatz, im_kopf and im_kopf.group(1).decode("ascii", "replace")) if name]
+    genannt = [name for name in genannt if name]
+    for name in (*genannt, "utf-8"):
         try:
-            if name:
-                return antwort.inhalt.decode(name)
-        except (LookupError, UnicodeDecodeError):
+            return antwort.inhalt.decode(name)
+        except UnicodeDecodeError:
             pass
-    return antwort.inhalt.decode("cp1252", errors="replace")
+    # Kein Zeichensatz passt ganz. Dann gilt der genannte, und nur die kaputten
+    # Zeichen gehen verloren.
+    return antwort.inhalt.decode((*genannt, "cp1252")[0], errors="replace")
 
 
 # --------------------------------------------------------------------------
@@ -201,6 +181,8 @@ def hole(wurzel: Path, adresse: str, nach: Path) -> None:
         raise Abbruch(f"{adresse}: eine Adresse beginnt mit http:// oder https://")
     if nach.exists() and (not nach.is_dir() or any(nach.iterdir())):
         raise Abbruch(f"{nach} muss ein neuer oder leerer Ordner sein.")
+    if nach.resolve().is_relative_to(wurzel):
+        raise Abbruch(f"{nach} liegt in der Rezeptsammlung. Vor der Freigabe kommt nichts hinein.")
     brich_ab_wenn_erfasst(wurzel, adresse)
 
     try:
@@ -211,39 +193,38 @@ def hole(wurzel: Path, adresse: str, nach: Path) -> None:
         raise Abbruch(f"{adresse}: liefert {antwort.art}, keine Webseite")
     text = als_text(antwort)
     seite = lies_seite(text)
-    endgueltig = ohne_beiwerk(antwort.adresse)
-    try:
-        kanonisch = urllib.parse.urljoin(endgueltig, seite.kanonisch)
-    except ValueError:
-        kanonisch = ""
-    brich_ab_wenn_erfasst(wurzel, endgueltig, kanonisch)
+    endgueltig = eigene_adresse(antwort.adresse, seite.kanonisch)
+    brich_ab_wenn_erfasst(wurzel, antwort.adresse, endgueltig)
+    quelle = quelle_zu(wurzel, endgueltig)
 
     rezepte, unlesbar = lies_rezeptdaten(seite.json_ld)
-    kandidaten = bilder_der_seite(seite, rezepte, endgueltig)
+    kandidaten = bilder_der_seite(seite, rezepte, antwort.adresse)
     nach.mkdir(parents=True, exist_ok=True)
     # Als UTF-8 mit BOM: Die Kopie öffnet sich ohne den Server, der den
     # Zeichensatz vielleicht nur im Kopf seiner Antwort genannt hat.
     (nach / SEITE).write_bytes(text.encode("utf-8-sig", errors="replace"))
     (nach / SEITENTEXT).write_text("".join(z + "\n" for z in seite.zeilen), encoding="utf-8",
                                    errors="replace")
-    geladen, fehlend = lade_bilder(kandidaten[:BILDER_HOECHSTENS], endgueltig, nach)
-    (nach / ANGABEN).write_text(json.dumps(
-        {"adresse": endgueltig, "bilder": [name for name, _, _ in geladen]},
+    geladen, fehlend = lade_bilder(kandidaten[:BILDER_HOECHSTENS], antwort.adresse, nach)
+    (nach / SEITENANGABEN).write_text(json.dumps(
+        {"adresse": endgueltig, "bilder": [g.datei for g in geladen]},
         ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     teile = urllib.parse.urlsplit(endgueltig)
-    quelle = quelle_zu(wurzel, endgueltig)
     print(f"Adresse: {endgueltig}")
     print(f"Titel der Seite: {seite.titel or '–'}")
     print(f"Webseite: {seite.meta.get('og:site_name') or '–'}")
     print(f"Startseite: {teile.scheme}://{teile.netloc}")
     print(f"Sprache: {seite.sprache or '–'}")
-    print(f"Quelle: {quelle or 'noch keine für ' + webseite_von(endgueltig)}")
+    print(f"Quelle: {quelle or f'noch keine für {webseite_von(endgueltig)}'}")
     print(f"Zwischenordner: {nach.resolve()}")
     print(f"  {SEITENTEXT}: der Text der Seite, {len(seite.zeilen)} Zeilen")
     print(f"  {SEITE}: die Seite selbst, für die Sicherungskopie")
     berichte_rezeptdaten(rezepte, unlesbar)
     berichte_bilder(geladen, fehlend, len(kandidaten) - BILDER_HOECHSTENS)
+    if seite.uebergangen:
+        print(f"\nÜbergangen: {seite.uebergangen} (unter {MINDESTBREITE} Pixel, SVG, eingebettet "
+              f"oder in Navigation und Fuß der Seite)")
 
 
 # --------------------------------------------------------------------------
@@ -264,7 +245,7 @@ def bilder_der_seite(seite: Seite, rezepte: list[Rezeptdaten], adresse: str) -> 
             continue
         if not ADRESSE.fullmatch(ziel):
             continue
-        erstes = ergebnis.setdefault(ziel, Bild(ziel, bild.herkunft, bild.text))
+        erstes = ergebnis.setdefault(ziel, Bild(ziel, bild.fundstelle, bild.text))
         erstes.text = erstes.text or bild.text
     return list(ergebnis.values())
 
@@ -284,44 +265,57 @@ def endung(inhalt: bytes) -> str | None:
     return None
 
 
-def lade_bilder(kandidaten: list[Bild], seite: str, nach: Path
-                ) -> tuple[list[tuple[str, int, Bild]], list[tuple[Bild, str]]]:
+@dataclass
+class GeladenesBild:
+    datei: str
+    groesse: int
+    bild: Bild
+
+
+@dataclass
+class FehlendesBild:
+    bild: Bild
+    grund: str
+
+
+def lade_bilder(kandidaten: list[Bild], von: str, nach: Path
+                ) -> tuple[list[GeladenesBild], list[FehlendesBild]]:
     """Lädt die Bilder nach `bild-1.jpg`, `bild-2.png`, …, dasselbe Bild nur einmal."""
     def lade(bild: Bild) -> bytes | str:
         try:
-            return rufe_ab(bild.adresse, BILD_HOECHSTENS, seite).inhalt
+            return rufe_ab(bild.adresse, BILD_HOECHSTENS, von).inhalt
         except Abbruch as grund:
             return str(grund)
 
-    geladen: list[tuple[str, int, Bild]] = []
-    fehlend: list[tuple[Bild, str]] = []
+    geladen: list[GeladenesBild] = []
+    fehlend: list[FehlendesBild] = []
     gesehen: dict[bytes, Bild] = {}
     with ThreadPoolExecutor(max_workers=6) as helfer:
         for bild, inhalt in zip(kandidaten, helfer.map(lade, kandidaten)):
             art = None if isinstance(inhalt, str) else endung(inhalt)
             if art is None:
-                fehlend.append((bild, inhalt if isinstance(inhalt, str) else
-                                "kein Bild in JPEG, PNG, GIF, WebP oder AVIF"))
+                fehlend.append(FehlendesBild(bild, inhalt if isinstance(inhalt, str) else
+                                             "kein Bild in JPEG, PNG, GIF, WebP oder AVIF"))
             elif inhalt in gesehen:
                 gesehen[inhalt].text = gesehen[inhalt].text or bild.text
             else:
                 gesehen[inhalt] = bild
                 name = f"bild-{len(geladen) + 1}.{art}"
                 (nach / name).write_bytes(inhalt)
-                geladen.append((name, len(inhalt), bild))
+                geladen.append(GeladenesBild(name, len(inhalt), bild))
     return geladen, fehlend
 
 
-def berichte_bilder(geladen: list[tuple[str, int, Bild]], fehlend: list[tuple[Bild, str]],
+def berichte_bilder(geladen: list[GeladenesBild], fehlend: list[FehlendesBild],
                     zu_viele: int) -> None:
     print(f"\nBilder im Zwischenordner: {len(geladen)}")
-    for name, groesse, bild in geladen:
-        text = f", „{bild.text}“" if bild.text else ""
-        print(f"  {name}  {max(1, groesse // 1000)} kB, {bild.herkunft}{text}")
+    for g in geladen:
+        text = f", „{g.bild.text}“" if g.bild.text else ""
+        print(f"  {g.datei}  {max(1, g.groesse // 1000)} kB, {g.bild.fundstelle}{text}")
     if fehlend:
         print(f"\nNicht geladen, {len(fehlend)} {'Bild' if len(fehlend) == 1 else 'Bilder'}:")
-        for bild, grund in fehlend:
-            print(f"  {bild.adresse}: {grund} ({bild.herkunft})")
+        for f in fehlend:
+            print(f"  {f.bild.adresse}: {f.grund} ({f.bild.fundstelle})")
     if zu_viele > 0:
         print(f"\nWeitere {zu_viele} Bilder der Seite sind nicht geladen, "
               f"{BILDER_HOECHSTENS} sind die Grenze.")
@@ -337,12 +331,15 @@ def uebernimm(wurzel: Path, von: Path, kennung: str, nummern: list[int]) -> None
     prefix, erfasser = zerlege_kennung(kennung) or ("", "")
     if prefix != REZEPT_PREFIX:
         raise Abbruch(f"{kennung} ist nicht die Kennung eines Rezepts, etwa re-010003.")
-    if erfasser not in {e["nummer"] for e in marker["erfasser"]}:
-        raise Abbruch(f"Die Erfassernummer {erfasser} aus {kennung} steht nicht in "
-                      f"{SAMMLUNG_MARKER}.")
-    if not (von / ANGABEN).is_file():
-        raise Abbruch(f"In {von} liegt keine Seite, die `webseite.py holen` geholt hat.")
-    angaben = json.loads((von / ANGABEN).read_text(encoding="utf-8"))
+    verlange_erfasser(marker, erfasser)
+    try:
+        angaben = json.loads((von / SEITENANGABEN).read_text(encoding="utf-8"))
+        vollstaendig = all((von / name).is_file() for name in (SEITE, *angaben["bilder"]))
+    except (OSError, ValueError):
+        vollstaendig = False
+    if not vollstaendig:
+        raise Abbruch(f"In {von} liegt keine vollständige Seite von `webseite.py holen`. "
+                      f"Die Seite noch einmal holen, in einen neuen Ordner.")
     if len(set(nummern)) != len(nummern):
         raise Abbruch("Ein Bild steht zweimal in --bilder.")
     for nummer in nummern:
@@ -358,9 +355,14 @@ def uebernimm(wurzel: Path, von: Path, kennung: str, nummern: list[int]) -> None
     for stelle, nummer in enumerate(nummern, start=1):
         quelle = von / angaben["bilder"][nummer - 1]
         kopien.append((quelle, f"bilder/{kennung}-{stelle}{quelle.suffix}"))
-    for quelle, ziel in kopien:
-        (wurzel / ziel).parent.mkdir(exist_ok=True)
-        shutil.copyfile(quelle, wurzel / ziel)
+    try:
+        for quelle, ziel in kopien:
+            (wurzel / ziel).parent.mkdir(exist_ok=True)
+            shutil.copyfile(quelle, wurzel / ziel)
+    except OSError:
+        for _, ziel in kopien:
+            (wurzel / ziel).unlink(missing_ok=True)
+        raise
 
     print(f"adresse: {angaben['adresse']}")
     print(f"sicherung: {sicherung}")
@@ -417,7 +419,7 @@ def main() -> int:
     except SchonErfasst as grund:
         print(grund, file=sys.stderr)
         return 1
-    except Abbruch as grund:
+    except (Abbruch, OSError) as grund:
         print(grund, file=sys.stderr)
         return 2
     return 0

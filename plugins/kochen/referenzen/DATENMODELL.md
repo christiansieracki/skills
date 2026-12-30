@@ -178,10 +178,10 @@ Die Zwiebel fein hacken …
 | `sprache` | ja | Sprache des Rezepttexts als Kürzel: `de`, `en`, … |
 | `quelle` | ja | Kennung einer Quelle unter `quellen/`, oder `eigen` für ein Rezept aus dem Kopf eines Erfassers |
 | `seite` | bei Buch und Dokument | Seite, wie sie in der Quelle steht: `112`, über zwei Seiten `"112-113"`, auch `"xii"` |
-| `adresse` | bei Webseite | die Adresse genau dieses Rezepts, mit `http://` oder `https://`, ohne Sprungmarke und Zählparameter wie `utm_source` |
+| `adresse` | bei Webseite | die Adresse genau dieses Rezepts, mit `http://` oder `https://`, ohne Sprungmarke und Zählparameter, siehe „Duplikate“ |
 | `sicherung` | bei Webseite | Pfad unter `sicherungen/` zur Sicherungskopie der Seite, etwa `sicherungen/re-010002.html` |
 | `portionen` | ja | für wie viele Portionen das Rezept gerechnet ist, ganze Zahl ab 1 |
-| `bilder` | nein | Pfade unter `bilder/`, alle Bilder der Quelle zu diesem Rezept |
+| `bilder` | nein | Pfade unter `bilder/`, alle Bilder der Quelle zu diesem Rezept, dasselbe Foto in mehreren Größen oder Zuschnitten einmal |
 | `erfasser` | ja | Erfassernummer als Text, `"01"` |
 | `erfasst` | ja | Datum des Imports, `2026-12-20` |
 
@@ -281,17 +281,25 @@ erfasst: 2026-12-20
 | `erfasser` | ja | ja | ja | wie beim Rezept |
 | `erfasst` | ja | ja | ja | wie beim Rezept |
 
-Eine Webseite ist eine Quelle für alle Rezepte von ihr, erkannt am Host ihrer
+Eine Webseite ist eine einzige Quelle für alle Rezepte von ihr, erkannt am Host ihrer
 Adresse ohne `www.`. Die Adresse des einzelnen Rezepts und seine Sicherungskopie
 stehen im Rezept.
 
 ## Duplikate
 
 Ein Rezept von einer Webseite ist doppelt, wenn seine `adresse` schon in einem
-Rezept steht. Verglichen wird ohne `http` oder `https`, `www.`, Sprungmarke,
-Zählparameter und Schrägstrich am Ende, und zwar die genannte Adresse, die nach
-einer Weiterleitung und die, die die Seite selbst als ihre angibt (`canonical`).
-Dasselbe Gericht aus zwei Quellen ist kein Duplikat.
+anderen Rezept steht. Verglichen wird ohne `http` oder `https`, `www.`,
+Sprungmarke, Zählparameter und Schrägstrich am Ende. Dasselbe Gericht aus zwei
+Quellen ist kein Duplikat.
+
+Als `adresse` gilt die, die die Seite selbst als ihre angibt (`canonical`), denn
+Druckansicht und Handyfassung nennen dieselbe. Fehlt die Angabe oder zeigt sie
+auf eine andere Webseite oder nur die Startseite, gilt die Adresse nach allen
+Weiterleitungen.
+
+**Zählparameter** sagen nur, woher jemand kam: alles mit `utm_` am Anfang, dazu
+`_ga`, `_gl`, `dclid`, `fbclid`, `gbraid`, `gclid`, `igsh`, `igshid`, `mc_cid`,
+`mc_eid`, `msclkid`, `srsltid`, `wbraid` und `yclid`.
 
 ## Skripte
 

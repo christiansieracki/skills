@@ -21,10 +21,12 @@ from html.parser import HTMLParser
 OHNE_TEXT = {"script", "style", "template", "svg", "noscript", "title"}
 OHNE_BILDER = {"template", "nav", "footer"}
 
+BILDDATEI = re.compile(r"\.(jpe?g|png|gif|webp|avif)$", re.I)
+
 NEUE_ZEILE = {
     "address", "article", "aside", "blockquote", "br", "button", "dd", "details", "div",
     "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3",
-    "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol", "option", "p", "pre",
+    "h4", "h5", "h6", "header", "hr", "label", "li", "main", "nav", "ol", "option", "p", "pre",
     "section", "summary", "table", "tr", "ul",
 }
 
@@ -35,7 +37,7 @@ MINDESTBREITE = 100
 @dataclass
 class Bild:
     adresse: str
-    herkunft: str
+    fundstelle: str
     text: str = ""
 
 
@@ -48,6 +50,7 @@ class Seite:
     basis: str = ""
     zeilen: list[str] = field(default_factory=list)
     bilder: list[Bild] = field(default_factory=list)
+    uebergangen: int = 0
     json_ld: list[str] = field(default_factory=list)
 
 
@@ -59,6 +62,11 @@ class _Leser(HTMLParser):
         self._offen = {tag: 0 for tag in OHNE_TEXT | OHNE_BILDER}
         self._zeile: list[str] = []
         self._json: list[str] | None = None
+        # Das große Bild, auf das ein kleines verlinkt, und die Fassungen in <picture>.
+        self._verlinkt = ""
+        self._fassungen: list[tuple[float, str]] = []
+        # Zwei <span> direkt hintereinander: Den Abstand macht oft nur das Layout.
+        self._nach_span = self._luecke = False
 
     def _in(self, tags: set[str]) -> bool:
         return any(self._offen[tag] for tag in tags)
@@ -73,9 +81,13 @@ class _Leser(HTMLParser):
         a = {name: wert or "" for name, wert in reversed(attrs)}
         if tag in self._offen:
             self._offen[tag] += 1
+        self._luecke, self._nach_span = tag == "span" and self._nach_span, False
         if tag in NEUE_ZEILE:
             self.zeile_fertig()
         elif tag in ("td", "th"):
+            self._zeile.append(" ")
+        elif tag == "sup" and "".join(self._zeile)[-1:].isdigit():
+            # 1<sup>1</sup>/<sub>2</sub> ist anderthalb, nicht elf Halbe.
             self._zeile.append(" ")
 
         if tag == "script" and a.get("type", "").split(";")[0].strip().lower() == "application/ld+json":
@@ -90,10 +102,28 @@ class _Leser(HTMLParser):
             self.seite.kanonisch = self.seite.kanonisch or a.get("href", "").strip()
         elif tag == "base":
             self.seite.basis = self.seite.basis or a.get("href", "").strip()
-        elif tag == "img" and not self._in(OHNE_BILDER):
-            adresse = _bildadresse(a)
+        elif tag == "a":
+            self._verlinkt = a.get("href", "").strip()
+        elif tag == "picture":
+            self._fassungen = []
+        elif tag == "source":
+            self._fassungen += _fassungen(a)
+        elif tag == "img":
+            self._bild(a)
+            self._fassungen = []
+
+    def _bild(self, a: dict[str, str]) -> None:
+        text = " ".join(a.get("alt", "").split())
+        if self._in(OHNE_BILDER):
+            self.seite.uebergangen += 1
+        elif BILDDATEI.search(self._verlinkt.split("?")[0]):
+            self.seite.bilder.append(Bild(self._verlinkt, "Seite, verlinkt", text))
+        else:
+            adresse = None if _ist_klein(a) else _bildadresse(a, self._fassungen)
             if adresse:
-                self.seite.bilder.append(Bild(adresse, "Seite", " ".join(a.get("alt", "").split())))
+                self.seite.bilder.append(Bild(adresse, "Seite", text))
+            else:
+                self.seite.uebergangen += 1
 
     def handle_endtag(self, tag):
         if self._offen.get(tag):
@@ -101,10 +131,18 @@ class _Leser(HTMLParser):
         if tag == "script" and self._json is not None:
             self.seite.json_ld.append("".join(self._json))
             self._json = None
+        elif tag == "a":
+            self._verlinkt = ""
+        elif tag == "picture":
+            self._fassungen = []
+        self._nach_span, self._luecke = tag == "span", False
         if tag in NEUE_ZEILE:
             self.zeile_fertig()
 
     def handle_data(self, data):
+        if self._luecke and data[0].isalnum():
+            self._zeile.append(" ")
+        self._nach_span = self._luecke = False
         if self._json is not None:
             self._json.append(data)
         elif self._offen["title"] and not self._offen["svg"]:
@@ -113,22 +151,33 @@ class _Leser(HTMLParser):
             self._zeile.append(data)
 
 
-def _bildadresse(a: dict[str, str]) -> str | None:
-    """Die Adresse des größten Bilds hinter einem <img>, auch wenn es erst nachgeladen wird."""
-    for mass in ("width", "height"):
-        if re.fullmatch(r"\d+(px)?", a.get(mass, "")) and int(a[mass].removesuffix("px")) < MINDESTBREITE:
-            return None
-    kandidaten = []
+def _ist_klein(a: dict[str, str]) -> bool:
+    """Ob die Seite das Bild kleiner als MINDESTBREITE nennt. 0 heißt, das Layout bestimmt."""
+    masse = [int(m.group(1)) for m in (re.fullmatch(r"(\d{1,6})(px)?", a.get(name, ""))
+                                       for name in ("width", "height")) if m]
+    return any(0 < mass < MINDESTBREITE for mass in masse)
+
+
+def _fassungen(a: dict[str, str]) -> list[tuple[float, str]]:
+    """Die Fassungen eines Bilds aus `srcset`, je mit ihrer Breite, 0 ohne Angabe."""
+    ergebnis = []
     for name in ("srcset", "data-srcset", "data-lazy-srcset"):
-        groessen = re.findall(r"([^\s,]\S*)\s+([\d.]+)[wx]\s*(?:,|$)", a.get(name, ""))
-        kandidaten += [adresse for adresse, _ in
-                       sorted(groessen, key=lambda g: _zahl(g[1]), reverse=True)[:1]]
-    kandidaten += [a.get(name, "").strip() for name in
+        for adresse, breite in re.findall(r"([^\s,]\S*)(?:\s+([\d.]+)[wx])?\s*(?:,|$)",
+                                          a.get(name, "")):
+            ergebnis.append((_zahl(breite), adresse.rstrip(",")))
+    return ergebnis
+
+
+def _bildadresse(a: dict[str, str], aus_picture: list[tuple[float, str]]) -> str | None:
+    """Die Adresse des größten Bilds hinter einem <img>, auch wenn es erst nachgeladen wird."""
+    kandidaten = _fassungen(a)
+    kandidaten += [(0, a.get(name, "").strip()) for name in
                    ("data-src", "data-lazy-src", "data-original", "src")]
-    for adresse in kandidaten:
-        if adresse and not adresse.startswith("data:"):
-            return None if adresse.split("?")[0].lower().endswith(".svg") else adresse
-    return None
+    kandidaten += aus_picture
+    kandidaten = [(breite, adresse) for breite, adresse in kandidaten
+                  if adresse and not adresse.startswith("data:")
+                  and not adresse.split("?")[0].lower().endswith(".svg")]
+    return max(kandidaten, key=lambda k: k[0])[1] if kandidaten else None
 
 
 def _zahl(text: str) -> float:
@@ -237,7 +286,8 @@ def _schritte(wert) -> list[str]:
     if not isinstance(wert, dict):
         return _klartext(wert) if wert is not None else []
     name = " ".join(_klartext(wert.get("name") or ""))
-    text = _klartext(wert["text"]) if isinstance(wert.get("text"), str) else []
+    text = [z for t in _liste(wert.get("text") or wert.get("description"))
+            if isinstance(t, str) for z in _klartext(t)]
     darunter = [z for feld in ("itemListElement", "item", "steps") for z in _schritte(wert.get(feld))]
     if name and not text and not darunter:
         return [name]

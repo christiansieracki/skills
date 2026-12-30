@@ -27,9 +27,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from adressen import ADRESSE, ohne_beiwerk, vergleichbar, webseite_von  # noqa: E402
 from kochdaten import (  # noqa: E402
     AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, QUELLE_PREFIX, QUELLENARTEN,
-    REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler, finde_sammlung,
+    REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler, erfasser_text,
+    finde_sammlung,
     kennung_am_dateinamen, konsole_vorbereiten, lies_frontmatter, lies_marker,
     pruefe_formatversion, zerlege_kennung,
 )
@@ -50,7 +52,6 @@ SAMMLUNG_FELDER = {"formatversion", "name", "erfasser"}
 SPRACHE = re.compile(r"[a-z]{2}")
 NUMMER = re.compile(r"\d{2}")
 DATUM = re.compile(r"\d{4}-\d{2}-\d{2}")
-ADRESSE = re.compile(r"https?://\S+")
 
 FEHLT = "fehlt"
 
@@ -149,7 +150,8 @@ class Pruefung:
         if adresse is None:
             if pflicht_bei:
                 self.melde(datei, "adresse", f"{FEHLT} {pflicht_bei}")
-        elif not (isinstance(adresse, str) and ADRESSE.fullmatch(adresse)):
+        elif not (isinstance(adresse, str) and ADRESSE.fullmatch(adresse)
+                  and vergleichbar(adresse)):
             self.melde(datei, "adresse", f"muss mit http:// oder https:// beginnen, "
                                          f"steht da: {zeige(adresse)}")
 
@@ -316,6 +318,9 @@ def pruefe_quellenangaben(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung)
         p.melde(datei, "seite", f"muss eine Seitenzahl sein, steht da: {zeige(seite)}")
     if "adresse" in gefordert and fm.get("adresse") is not None:
         p.adresse(datei, fm, pflicht_bei=None)
+        adresse = fm["adresse"]
+        if isinstance(adresse, str) and vergleichbar(adresse) and ohne_beiwerk(adresse) != adresse:
+            p.melde(datei, "adresse", f"ohne Sprungmarke und Zählparameter: {ohne_beiwerk(adresse)}")
     if "sicherung" in gefordert and fm.get("sicherung") is not None:
         p.datei_da(datei, "sicherung", fm["sicherung"], "sicherungen")
 
@@ -505,6 +510,13 @@ def marker_zum_schreiben(wurzel: Path) -> dict:
     return marker
 
 
+def verlange_erfasser(marker: dict, nummer: str) -> None:
+    """Bricht ab, wenn die Erfassernummer nicht in der Markerdatei steht."""
+    if nummer not in {e["nummer"] for e in marker["erfasser"]}:
+        raise Abbruch(f"Die Erfassernummer {nummer} steht nicht in {SAMMLUNG_MARKER}. "
+                      f"Eingetragen sind: {erfasser_text(marker)}")
+
+
 # --------------------------------------------------------------------------
 # Ablauf
 # --------------------------------------------------------------------------
@@ -555,6 +567,21 @@ def melde_doppelte(p: Pruefung, dateien: dict[str, tuple[dict, str] | None]) -> 
             gesehen[kennung] = datei
 
 
+def melde_doppelte_adressen(p: Pruefung, dateien: dict[str, tuple[dict, str] | None],
+                            schluessel, was: str) -> None:
+    """Meldet jede Datei, deren `adresse` nach `schluessel` schon in einer anderen steht."""
+    gesehen: dict = {}
+    for datei, gelesen in dateien.items():
+        adresse = gelesen[0].get("adresse") if gelesen else None
+        wert = schluessel(adresse) if isinstance(adresse, str) else None
+        if wert is None:
+            continue
+        if wert in gesehen:
+            p.melde(datei, "adresse", f"{was} hat schon {gesehen[wert]}")
+        else:
+            gesehen[wert] = datei
+
+
 def pruefe_sammlung(p: Pruefung, marker: dict, nur: set[str] | None) -> tuple[int, int]:
     erfasser = pruefe_sammlung_marker(p, marker)
     quellen = lies_dateien(p, "quellen")
@@ -563,6 +590,10 @@ def pruefe_sammlung(p: Pruefung, marker: dict, nur: set[str] | None) -> tuple[in
                         rezepte=set(kennungen(rezepte)))
     melde_doppelte(p, quellen)
     melde_doppelte(p, rezepte)
+    webseiten = {datei: gelesen for datei, gelesen in quellen.items()
+                 if gelesen and gelesen[0].get("art") == "webseite"}
+    melde_doppelte_adressen(p, webseiten, webseite_von, "diese Webseite")
+    melde_doppelte_adressen(p, rezepte, vergleichbar, "diese Adresse")
     for datei, gelesen in quellen.items():
         if gelesen:
             pruefe_quelle(p, datei, gelesen[0], sammlung)
