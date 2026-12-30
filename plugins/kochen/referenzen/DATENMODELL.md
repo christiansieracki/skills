@@ -86,8 +86,9 @@ Das Feld `erfasser` einer Datei ist dieselbe Nummer, die in ihrer Kennung
 steht, und steht unter `erfasser` in `rezeptsammlung.json`.
 
 Die nächste Kennung nennt `scripts/kennung.py`: die höchste laufende Nummer des
-Erfassers plus eins. Eine Lücke bleibt frei, und eine Kennung, die noch in einem
-anderen Rezept steht, gilt als vergeben, auch wenn ihr Rezept fehlt.
+Erfassers plus eins. Eine Lücke bleibt frei. Eine Kennung, die noch in einem
+Rezept oder einer Quelle steht oder mit der noch ein Bild oder eine
+Sicherungskopie beginnt, gilt als vergeben, auch wenn ihre eigene Datei fehlt.
 
 ## Frontmatter
 
@@ -177,7 +178,7 @@ Die Zwiebel fein hacken …
 | `sprache` | ja | Sprache des Rezepttexts als Kürzel: `de`, `en`, … |
 | `quelle` | ja | Kennung einer Quelle unter `quellen/`, oder `eigen` für ein Rezept aus dem Kopf eines Erfassers |
 | `seite` | bei Buch und Dokument | Seite, wie sie in der Quelle steht: `112`, über zwei Seiten `"112-113"`, auch `"xii"` |
-| `adresse` | bei Webseite | die Adresse genau dieses Rezepts, mit `http://` oder `https://` |
+| `adresse` | bei Webseite | die Adresse genau dieses Rezepts, mit `http://` oder `https://`, ohne Sprungmarke und Zählparameter wie `utm_source` |
 | `sicherung` | bei Webseite | Pfad unter `sicherungen/` zur Sicherungskopie der Seite, etwa `sicherungen/re-010002.html` |
 | `portionen` | ja | für wie viele Portionen das Rezept gerechnet ist, ganze Zahl ab 1 |
 | `bilder` | nein | Pfade unter `bilder/`, alle Bilder der Quelle zu diesem Rezept |
@@ -280,8 +281,17 @@ erfasst: 2026-12-20
 | `erfasser` | ja | ja | ja | wie beim Rezept |
 | `erfasst` | ja | ja | ja | wie beim Rezept |
 
-Eine Webseite ist eine Quelle für alle Rezepte von ihr. Die Adresse des
-einzelnen Rezepts und seine Sicherungskopie stehen im Rezept.
+Eine Webseite ist eine Quelle für alle Rezepte von ihr, erkannt am Host ihrer
+Adresse ohne `www.`. Die Adresse des einzelnen Rezepts und seine Sicherungskopie
+stehen im Rezept.
+
+## Duplikate
+
+Ein Rezept von einer Webseite ist doppelt, wenn seine `adresse` schon in einem
+Rezept steht. Verglichen wird ohne `http` oder `https`, `www.`, Sprungmarke,
+Zählparameter und Schrägstrich am Ende, und zwar die genannte Adresse, die nach
+einer Weiterleitung und die, die die Seite selbst als ihre angibt (`canonical`).
+Dasselbe Gericht aus zwei Quellen ist kein Duplikat.
 
 ## Skripte
 
@@ -293,6 +303,8 @@ aufwärts.
 |---|---|
 | `anlegen.py rezeptsammlung` | legt Markerdatei, README und Ordner einer Rezeptsammlung an, soweit sie fehlen |
 | `erfasser.py eintragen --name Erna --nummer 01` | trägt einen neuen Erfasser in die Markerdatei ein; eine Nummer oder einen Namen, den es schon gibt, lehnt es ab |
-| `kennung.py rezept --erfasser 01` | gibt die Kennung aus, die dieser Erfasser als nächste vergibt, und schreibt nichts |
+| `kennung.py rezept --erfasser 01` | gibt die Kennung aus, die dieser Erfasser als nächste vergibt, und schreibt nichts; ebenso `kennung.py quelle` |
+| `webseite.py holen --adresse … --nach ORDNER` | holt eine Seite mit Text und Bildern in einen Zwischenordner und nennt ihre strukturierten Rezeptdaten (schema.org als JSON-LD); schreibt nichts in die Rezeptsammlung; Rückgabe 1, wenn die Adresse schon erfasst ist |
+| `webseite.py uebernehmen --von ORDNER --kennung re-010003 --bilder 1 3` | legt daraus Sicherungskopie und gewählte Bilder unter der Kennung ab und gibt `adresse`, `sicherung` und `bilder` für das Frontmatter aus |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |

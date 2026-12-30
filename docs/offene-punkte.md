@@ -104,7 +104,8 @@ Ziel: Koch-Welle zum Lesen in der App, mit dem App-Gerüst (#93).
 
 Aus #87. `kennung.py` zählt die höchste laufende Nummer im Ordner plus eins.
 Löscht ein Erfasser sein neuestes Rezept, bekommt das nächste dieselbe Kennung,
-außer ein anderes Rezept verweist noch darauf. Solange die Sammlung nur ein
+außer ein anderes Rezept verweist noch darauf oder es liegen noch Bilder oder
+eine Sicherungskopie unter ihr. Solange die Sammlung nur ein
 Ordner ist, schadet das nicht. In der App zeigten Kochprotokoll und Speiseplan
 dann auf ein anderes Gericht. Beim Hochladen ist zu klären, was mit einem
 gelöschten Rezept passiert und wer sich seine Kennung merkt.
@@ -112,6 +113,25 @@ gelöschten Rezept passiert und wer sich seine Kennung merkt.
 Ziel: Koch-Welle zum Lesen in der App, mit dem Hochladen (#107).
 
 ## Bewusst nicht gebaut
+
+### Koch-Plugin: Webseiten, die den Abruf sperren
+
+Aus #88. Manche Rezeptseiten antworten einem Skript mit 403, beim Versuch am
+30.12.2026 etwa seriouseats.com; vier andere große Seiten gingen. Der Skill
+nennt dann den Grund und bricht ab. Abhilfe wäre, eine im Browser gespeicherte
+Seite samt Bildern statt der Adresse anzunehmen.
+
+Ziel: bewusst nicht. Auslöser: Der Erfasser will mehrere Rezepte von einer
+gesperrten Seite.
+
+### Koch-Plugin: Strukturierte Rezeptdaten als Microdata
+
+Aus #88. `webseite.py` liest schema.org nur als JSON-LD. Ältere Seiten zeichnen
+ihr Rezept im HTML selbst aus, als Microdata oder RDFa. Dort meldet der Import
+keine strukturierten Daten, und Claude liest den Text der Seite.
+
+Ziel: bewusst nicht. Auslöser: Bei so einer Seite fehlt im Rezept etwas oder
+ist falsch zugeordnet.
 
 ### Koch-Plugin: Vorratshaltung
 

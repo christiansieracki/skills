@@ -69,6 +69,38 @@ class NaechsteKennung(unittest.TestCase):
 
         self.assertEqual(lauf.stdout, "re-020008\n", lauf.stderr)
 
+    def test_eine_kennung_an_einem_bild_oder_einer_sicherung_ist_nicht_frei(self):
+        # Ein Import, der nach dem Sichern der Webseite abbrach: Das nächste
+        # Rezept bekäme sonst dessen Dateien untergeschoben.
+        for datei in ("sicherungen/re-010003.html", "bilder/re-010003-1.jpg"):
+            with self.subTest(datei):
+                wurzel = rezeptsammlung(self)
+                schreibe(wurzel / datei, "x")
+
+                lauf = fuehre_aus("kennung.py", "rezept", "--erfasser", "01",
+                                  "--wurzel", wurzel)
+
+                self.assertEqual(lauf.stdout, "re-010004\n", lauf.stderr)
+
+    def test_quellen_zaehlen_getrennt_von_rezepten(self):
+        wurzel = rezeptsammlung(self)
+
+        for nummer, erwartet in (("01", "qu-010003"), ("02", "qu-020002")):
+            with self.subTest(nummer):
+                lauf = fuehre_aus("kennung.py", "quelle", "--erfasser", nummer,
+                                  "--wurzel", wurzel)
+
+                self.assertEqual(lauf.returncode, 0, lauf.stderr)
+                self.assertEqual(lauf.stdout, erwartet + "\n")
+
+    def test_eine_quelle_auf_die_noch_ein_rezept_verweist_ist_nicht_frei(self):
+        wurzel = rezeptsammlung(self)
+        (wurzel / "quellen" / "qu-010002-beispielrezepte.md").unlink()
+
+        lauf = fuehre_aus("kennung.py", "quelle", "--erfasser", "01", "--wurzel", wurzel)
+
+        self.assertEqual(lauf.stdout, "qu-010003\n", lauf.stderr)
+
     def test_gibt_keine_kennung_aus_die_es_nicht_geben_darf(self):
         doppelt = copy.deepcopy(SAMMLUNG)
         doppelt["erfasser"][1]["nummer"] = "01"

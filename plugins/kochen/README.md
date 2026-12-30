@@ -6,9 +6,9 @@ zweisprachige Erschließung daneben, und die Haushalte planen, kochen und
 kaufen mit einer App, die eine Kopie derselben Sammlung zeigt.
 
 Bisher kann das Plugin eine Rezeptsammlung anlegen und prüfen, Erfasser
-eintragen und eigene Rezepte aus Stichpunkten oder einem Diktat aufnehmen. Der
-Import aus Webseiten und Fotos, der Speiseplan und das Hochladen in die App
-folgen.
+eintragen, Rezepte von Webseiten importieren und eigene Rezepte aus
+Stichpunkten oder einem Diktat aufnehmen. Der Import aus Fotos, der Speiseplan
+und das Hochladen in die App folgen.
 
 ## Einrichten
 
@@ -21,12 +21,13 @@ folgen.
 
 | Pfad | Inhalt |
 |---|---|
-| `skills/kochen-rezeptimport/` | Nimmt ein eigenes Rezept auf, stellt die Erschließung daneben und legt es nach der Freigabe an |
+| `skills/kochen-rezeptimport/` | Nimmt ein Rezept von einer Webseite oder ein eigenes auf, stellt die Erschließung daneben und legt es nach der Freigabe an |
 | `referenzen/glossary.md` | Die Fachsprache: Rezept, Rezeptsammlung, Erfasser, Erschließung, Haushalt, … |
 | `referenzen/DATENMODELL.md` | Maßgeblich für die Rezeptsammlung: Ordner, Markerdatei, Rezept, Quelle, Kennung |
 | `scripts/anlegen.py` | Legt eine Rezeptsammlung mit Markerdatei und Startstruktur an |
 | `scripts/erfasser.py` | Trägt einen neuen Erfasser mit Namen und Nummer ein |
-| `scripts/kennung.py` | Gibt die nächste Kennung eines Erfassers aus |
+| `scripts/kennung.py` | Gibt die nächste Kennung eines Erfassers aus, für ein Rezept oder eine Quelle |
+| `scripts/webseite.py` | Holt eine Rezeptseite mit Text, strukturierten Rezeptdaten und Bildern, erkennt eine schon erfasste Adresse und legt Sicherungskopie und Bilder ab |
 | `scripts/pruefen.py` | Prüft eine Rezeptsammlung gegen das Datenmodell |
 
 Die Entscheidungen stehen im Repo unter `docs/adr/kochen/`.
@@ -38,4 +39,5 @@ python -m unittest discover -s plugins/kochen/tests
 ```
 
 Die Tests bauen sich eine künstliche Rezeptsammlung im Temp-Verzeichnis und
-rufen die Skripte über die Kommandozeile auf.
+rufen die Skripte über die Kommandozeile auf. Webseiten liefert dabei ein
+kleiner Server auf dem eigenen Rechner, ein Netz braucht es nicht.
