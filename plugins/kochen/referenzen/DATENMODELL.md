@@ -281,11 +281,22 @@ erfasst: 2026-12-20
 | `erfasser` | ja | ja | ja | wie beim Rezept |
 | `erfasst` | ja | ja | ja | wie beim Rezept |
 
+Ein Buch ist eine einzige Quelle für alle Rezepte daraus, gleich wer sie erfasst.
+Haben beide eine ISBN, entscheidet sie, und eine ISBN-10 gilt wie die ISBN-13
+desselben Buchs. Eine andere Ausgabe mit eigener ISBN ist eine eigene Quelle,
+denn sie hat andere Seiten. Fehlt einem von beiden die ISBN, gelten Titel und Autor,
+ohne Groß- und Kleinschreibung und Satzzeichen. Beim Autor zählt die Reihenfolge
+der Namen nicht, und von mehreren Autoren darf einer fehlen.
+
 Eine Webseite ist eine einzige Quelle für alle Rezepte von ihr, erkannt am Host ihrer
 Adresse ohne `www.`. Die Adresse des einzelnen Rezepts und seine Sicherungskopie
 stehen im Rezept.
 
 ## Duplikate
+
+Ein Rezept aus einem Buch oder Dokument ist doppelt, wenn es aus derselben Quelle
+schon eines von derselben Seite gibt. Eine gemeinsame Seite reicht: `113` ist
+erfasst, sobald ein Rezept auf `"112-113"` steht.
 
 Ein Rezept von einer Webseite ist doppelt, wenn seine `adresse` schon in einem
 anderen Rezept steht. Verglichen wird ohne `http` oder `https`, `www.`,
@@ -303,7 +314,10 @@ Weiterleitungen.
 
 ## Skripte
 
-Python mit Standardbibliothek, aufgerufen mit dem Python des Rechners. Jedes
+Python mit Standardbibliothek, aufgerufen mit dem Python des Rechners. Nur
+`fotos.py` braucht Pillow und für HEIC dazu pillow-heif, freiwillig wie beim
+Volleyball-Plugin (dessen ADR-0005): Fehlt eins, nennt es den Befehl zum
+Installieren und schreibt nichts. Jedes
 nimmt `--wurzel PFAD`; ohne sucht es die Markerdatei ab dem aktuellen Ordner
 aufwärts.
 
@@ -314,5 +328,9 @@ aufwärts.
 | `kennung.py rezept --erfasser 01` | gibt die Kennung aus, die dieser Erfasser als nächste vergibt, und schreibt nichts; ebenso `kennung.py quelle` |
 | `webseite.py holen --adresse … --nach ORDNER` | holt eine Seite mit Text und Bildern in einen Zwischenordner und nennt ihre strukturierten Rezeptdaten (schema.org als JSON-LD); schreibt nichts in die Rezeptsammlung; Rückgabe 1, wenn die Adresse schon erfasst ist |
 | `webseite.py uebernehmen --von ORDNER --kennung re-010003 --bilder 1 3` | legt daraus Sicherungskopie und gewählte Bilder unter der Kennung ab und gibt `adresse`, `sicherung` und `bilder` für das Frontmatter aus |
+| `quelle.py buch --titel … --autor … --isbn … --seite 112` | nennt die Quelle, die dieses Buch schon führt, oder „noch keine“, und schreibt nichts; Rückgabe 1, wenn die Seite schon erfasst ist |
+| `fotos.py aufbereiten FOTO… --nach ORDNER` | legt jedes Foto aufrecht, höchstens 2000 Pixel lang und als JPEG in einen Zwischenordner, auch aus HEIC; die Fotos bleiben unverändert |
+| `fotos.py ausschneiden FOTO --rechteck 8 42 94 88 --nach ORDNER/bild-1.jpg` | schneidet ein Bild aus dem Foto, das Rechteck in Prozent der aufrechten Seite: links, oben, rechts, unten; daneben entsteht eine Vorschau mit Rahmen |
+| `fotos.py uebernehmen --kennung re-010003 --bilder ORDNER/bild-1.jpg` | legt die Ausschnitte unter der Kennung ab und gibt `bilder` für das Frontmatter aus, mit der Kennung einer Quelle deren `cover` |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |

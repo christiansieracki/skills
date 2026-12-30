@@ -12,6 +12,7 @@ eine bestehende umzubiegen. Alle Namen und Daten sind erfunden.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -200,12 +201,17 @@ Alles verrühren und in der Pfanne ausbacken.
 """
 
 
-def fuehre_aus(skript: str, *argumente: str | Path, cwd: Path | None = None
-               ) -> subprocess.CompletedProcess:
-    """Ruft ein Skript des Plugins auf, wie ein Skill es tut."""
+def fuehre_aus(skript: str, *argumente: str | Path, cwd: Path | None = None,
+               ohne: Path | None = None) -> subprocess.CompletedProcess:
+    """Ruft ein Skript des Plugins auf, wie ein Skill es tut.
+
+    `ohne` ist ein Ordner von `blende_aus`.
+    """
+    umgebung = os.environ | ({"PYTHONPATH": str(ohne)} if ohne else {})
     return subprocess.run(
         [sys.executable, str(SKRIPTE / skript), *map(str, argumente)],
         capture_output=True, text=True, encoding="utf-8", cwd=cwd,
+        env=umgebung,
     )
 
 
@@ -223,6 +229,17 @@ def leerer_ordner(test: unittest.TestCase) -> Path:
     """Ein frischer Ordner im Temp-Verzeichnis, nach dem Test wieder weg."""
     ordner = Path(tempfile.mkdtemp(prefix="kochen-test-"))
     test.addCleanup(shutil.rmtree, ordner, ignore_errors=True)
+    return ordner
+
+
+def blende_aus(test: unittest.TestCase, paket: str) -> Path:
+    """Ein Ordner für `fuehre_aus(ohne=…)`, mit dem sich `paket` nicht importieren lässt.
+
+    Darin verdeckt eine Datei, die beim Import abbricht, das echte Paket. Das
+    Skript sieht so denselben Fehler wie auf einem Rechner ohne das Paket.
+    """
+    ordner = leerer_ordner(test)
+    (ordner / f"{paket}.py").write_text("raise ImportError\n", encoding="utf-8")
     return ordner
 
 

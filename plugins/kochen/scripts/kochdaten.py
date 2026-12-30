@@ -4,7 +4,7 @@ Maßgeblich ist `referenzen/DATENMODELL.md`. Was dort steht, prüft und schreibt
 dieses Modul; weicht eines vom anderen ab, gilt das Datenmodell.
 
 Nur Standardbibliothek: Die Skripte laufen auf jedem Rechner mit Python, ohne
-dass ein Erfasser vorher etwas installiert.
+dass ein Erfasser vorher etwas installiert. Die Ausnahme ist `fotos.py`.
 """
 
 from __future__ import annotations
@@ -81,6 +81,10 @@ def konsole_vorbereiten() -> None:
 
 class Abbruch(Exception):
     """Ein Grund, nichts zu tun, im Klartext für den Erfasser."""
+
+
+class SchonErfasst(Abbruch):
+    """Die Adresse oder die Seite gehört zu einem Rezept, das es schon gibt."""
 
 
 def suche_wurzel(start: Path | None = None) -> Path | None:
@@ -423,3 +427,10 @@ def lies_frontmatter(text: str) -> tuple[dict, str]:
     if i < len(kopf):
         raise FrontmatterFehler(kopf[i][0], "Unerwartet eingerückt oder eine Liste ohne Feld.")
     return daten, "\n".join(zeilen[ende + 1:])
+
+
+def feld_im_text(text: str, feld: str) -> str:
+    """Ein Feld aus dem rohen Text, damit auch eine Datei mit einem Verstoß an
+    anderer Stelle zählt."""
+    m = re.search(rf"(?m)^{feld}:[ \t]*(\".*?\"|'.*?'|.+?)(?:\s+#.*)?\s*$", text)
+    return m.group(1).strip("\"'") if m else ""

@@ -1,16 +1,17 @@
 ---
 name: kochen-rezeptimport
-description: Legt ein Rezept von einer Webseite oder ein eigenes aus Stichpunkten oder einem Diktat in der Rezeptsammlung an, mit Kennung, zweisprachiger Erschließung und normalisierter Zutatenliste, und trägt neue Erfasser ein. Use when the user gives the URL of a recipe to import, dictates or jots down a recipe from memory, wants to add or save a recipe to the Rezeptsammlung, or wants to register a new Erfasser.
+description: Legt ein Rezept in der Rezeptsammlung an, von einer Webseite, aus Fotos von Kochbuchseiten oder ein eigenes aus Stichpunkten oder einem Diktat, mit Quelle, Kennung, zweisprachiger Erschließung und normalisierter Zutatenliste, und trägt neue Erfasser ein. Use when the user gives the URL of a recipe to import, photographs or screenshots cookbook pages, dictates or jots down a recipe from memory, wants to add or save a recipe to the Rezeptsammlung, or wants to register a new Erfasser.
 ---
 
 # Rezeptimport
 
-Ein Erfasser nennt die Adresse eines Rezepts oder sagt eines an, daraus wird
-eine Datei unter `rezepte/`, die `pruefen.py` besteht. Geschrieben wird erst
-nach der Freigabe, denn der **Rezepttext** ändert sich danach nie mehr.
+Ein Erfasser nennt die Adresse eines Rezepts, fotografiert es im Kochbuch oder
+sagt eines an, daraus wird eine Datei unter `rezepte/`, die `pruefen.py` besteht.
+Geschrieben wird erst nach der Freigabe, denn der **Rezepttext** ändert sich
+danach nie mehr.
 
-Kommt der Erfasser mit einem Foto oder einem Buch, sag ihm, dass dieser Import
-noch fehlt. Als eigenes Rezept angelegt verlöre es seine Quelle.
+Kommt der Erfasser mit einem PDF, sag ihm, dass dieser Import noch fehlt. Als
+eigenes Rezept angelegt verlöre es seine Quelle.
 
 ## 1. Rezeptsammlung und Erfasser
 
@@ -54,6 +55,10 @@ Erfassers und bleibt deshalb, wie sie ist.
 **Von einer Webseite:** Lies [webseite.md](webseite.md) neben dieser Datei, bevor
 du die Adresse abrufst. Dort steht, wie du die Seite holst, was als Rezepttext
 gilt und was in den Schritten 4 und 5 dazukommt.
+
+**Aus einem Buch:** Lies [buch.md](buch.md) neben dieser Datei, bevor du die Fotos
+öffnest. Dort steht, wie sie lesbar werden, wie du das Buch wiedererkennst und
+was in den Schritten 4 und 5 dazukommt.
 
 **Ein eigenes Rezept**, `quelle: eigen`: Die Quelle ist der Erfasser selbst. Der
 Rezepttext ist, was er gesagt hat, in seiner Sprache und mit seinen Mengen und
@@ -105,7 +110,8 @@ freigegeben hat, der in die Datei kommt.
 
 ## 5. Schreiben und prüfen
 
-Bei einer Webseite gilt dazu die Reihenfolge unter „Schreiben“ in `webseite.md`.
+Bei einer Webseite und bei einem Buch gilt dazu die Reihenfolge unter
+„Schreiben“ in `webseite.md` und `buch.md`.
 
 1. Die Kennung unmittelbar vor dem Schreiben holen, für jedes Rezept neu:
 

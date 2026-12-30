@@ -6,9 +6,9 @@ zweisprachige Erschließung daneben, und die Haushalte planen, kochen und
 kaufen mit einer App, die eine Kopie derselben Sammlung zeigt.
 
 Bisher kann das Plugin eine Rezeptsammlung anlegen und prüfen, Erfasser
-eintragen, Rezepte von Webseiten importieren und eigene Rezepte aus
-Stichpunkten oder einem Diktat aufnehmen. Der Import aus Fotos, der Speiseplan
-und das Hochladen in die App folgen.
+eintragen, Rezepte von Webseiten und aus Fotos von Kochbuchseiten importieren und
+eigene Rezepte aus Stichpunkten oder einem Diktat aufnehmen. Der Speiseplan und
+das Hochladen in die App folgen.
 
 ## Einrichten
 
@@ -17,17 +17,26 @@ und das Hochladen in die App folgen.
 /plugin install kochen@christiansieracki-skills
 ```
 
+Alles läuft mit Python ohne Zusatzpakete, nur der Import aus Fotos braucht
+Pillow und für HEIC vom iPhone dazu pillow-heif:
+
+```
+python -m pip install Pillow pillow-heif
+```
+
 ## Inhalt
 
 | Pfad | Inhalt |
 |---|---|
-| `skills/kochen-rezeptimport/` | Nimmt ein Rezept von einer Webseite oder ein eigenes auf, stellt die Erschließung daneben und legt es nach der Freigabe an |
+| `skills/kochen-rezeptimport/` | Nimmt ein Rezept von einer Webseite, aus Fotos von Buchseiten oder ein eigenes auf, stellt die Erschließung daneben und legt es nach der Freigabe an |
 | `referenzen/glossary.md` | Die Fachsprache: Rezept, Rezeptsammlung, Erfasser, Erschließung, Haushalt, … |
 | `referenzen/DATENMODELL.md` | Maßgeblich für die Rezeptsammlung: Ordner, Markerdatei, Rezept, Quelle, Kennung |
 | `scripts/anlegen.py` | Legt eine Rezeptsammlung mit Markerdatei und Startstruktur an |
 | `scripts/erfasser.py` | Trägt einen neuen Erfasser mit Namen und Nummer ein |
 | `scripts/kennung.py` | Gibt die nächste Kennung eines Erfassers aus, für ein Rezept oder eine Quelle |
 | `scripts/webseite.py` | Holt eine Rezeptseite mit Text, strukturierten Rezeptdaten und Bildern, erkennt eine schon erfasste Adresse und legt Sicherungskopie und Bilder ab |
+| `scripts/quelle.py` | Erkennt ein schon geführtes Buch an ISBN oder Titel und Autor und eine schon erfasste Seite |
+| `scripts/fotos.py` | Macht Fotos von Buchseiten lesbar, schneidet Bilder und Cover aus und legt sie ab |
 | `scripts/pruefen.py` | Prüft eine Rezeptsammlung gegen das Datenmodell |
 
 Die Entscheidungen stehen im Repo unter `docs/adr/kochen/`.
@@ -40,4 +49,5 @@ python -m unittest discover -s plugins/kochen/tests
 
 Die Tests bauen sich eine künstliche Rezeptsammlung im Temp-Verzeichnis und
 rufen die Skripte über die Kommandozeile auf. Webseiten liefert dabei ein
-kleiner Server auf dem eigenen Rechner, ein Netz braucht es nicht.
+kleiner Server auf dem eigenen Rechner, ein Netz braucht es nicht. Fotos entstehen
+beim Lauf; ohne Pillow oder pillow-heif werden diese Tests übersprungen.

@@ -28,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adressen import ADRESSE, ohne_beiwerk, vergleichbar, webseite_von  # noqa: E402
+from buecher import Buch, isbn_13, seiten  # noqa: E402
 from kochdaten import (  # noqa: E402
     AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, QUELLE_PREFIX, QUELLENARTEN,
     REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler, erfasser_text,
@@ -74,16 +75,6 @@ def zeige(wert) -> str:
 
 def anzahl(n: int, einzahl: str, mehrzahl: str) -> str:
     return f"{n} {einzahl if n == 1 else mehrzahl}"
-
-
-def isbn_gueltig(isbn: str) -> bool:
-    ziffern = re.sub(r"[\s-]", "", isbn).upper()
-    if re.fullmatch(r"\d{13}", ziffern):
-        return sum(int(z) * (1 if i % 2 == 0 else 3) for i, z in enumerate(ziffern)) % 10 == 0
-    if re.fullmatch(r"\d{9}[\dX]", ziffern):
-        werte = [10 if z == "X" else int(z) for z in ziffern]
-        return sum((10 - i) * w for i, w in enumerate(werte)) % 11 == 0
-    return False
 
 
 # --------------------------------------------------------------------------
@@ -413,7 +404,7 @@ def pruefe_quelle(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> None
     if isbn is not None and art not in nicht_bei["isbn"]:
         if not isinstance(isbn, str):
             p.melde(datei, "isbn", f"gehört in Anführungszeichen: \"{isbn}\"")
-        elif not isbn_gueltig(isbn):
+        elif not isbn_13(isbn):
             p.melde(datei, "isbn", f"{isbn} ist keine gültige ISBN, die Prüfziffer stimmt nicht")
 
     if art not in nicht_bei["adresse"]:
@@ -582,6 +573,38 @@ def melde_doppelte_adressen(p: Pruefung, dateien: dict[str, tuple[dict, str] | N
             gesehen[wert] = datei
 
 
+def melde_doppelte_buecher(p: Pruefung, dateien: dict[str, tuple[dict, str] | None]) -> None:
+    """Meldet jede Quelle, deren Buch schon eine andere führt."""
+    gesehen: list[tuple[str, Buch]] = []
+    for datei, gelesen in dateien.items():
+        if not gelesen or gelesen[0].get("art") != "buch":
+            continue
+        buch = Buch(*(str(gelesen[0].get(feld) or "") for feld in ("titel", "autor", "isbn")))
+        schon = next((andere for andere, anderes in gesehen if buch.ist(anderes)), None)
+        if schon:
+            p.melde(datei, "titel", f"dieses Buch führt schon {schon}")
+        else:
+            gesehen.append((datei, buch))
+
+
+def melde_doppelte_seiten(p: Pruefung, dateien: dict[str, tuple[dict, str] | None]) -> None:
+    """Meldet jedes Rezept, von dessen Seite derselben Quelle es schon ein anderes gibt.
+
+    Zwei Dateien mit derselben Kennung zählen nicht, die meldet `melde_doppelte`.
+    """
+    gesehen: dict[tuple[str, str], tuple[str, str]] = {}
+    for datei, gelesen in dateien.items():
+        fm = gelesen[0] if gelesen else {}
+        quelle, seite, kennung = (fm.get(feld) for feld in ("quelle", "seite", "kennung"))
+        if quelle == EIGEN or not isinstance(quelle, str) or not isinstance(seite, (int, str)):
+            continue
+        for einzelne in sorted(seiten(seite)):
+            schon, deren_kennung = gesehen.setdefault((quelle, einzelne), (datei, kennung))
+            if deren_kennung != kennung:
+                p.melde(datei, "seite", f"von Seite {einzelne} dieser Quelle gibt es schon {schon}")
+                break
+
+
 def pruefe_sammlung(p: Pruefung, marker: dict, nur: set[str] | None) -> tuple[int, int]:
     erfasser = pruefe_sammlung_marker(p, marker)
     quellen = lies_dateien(p, "quellen")
@@ -593,7 +616,9 @@ def pruefe_sammlung(p: Pruefung, marker: dict, nur: set[str] | None) -> tuple[in
     webseiten = {datei: gelesen for datei, gelesen in quellen.items()
                  if gelesen and gelesen[0].get("art") == "webseite"}
     melde_doppelte_adressen(p, webseiten, webseite_von, "diese Webseite")
+    melde_doppelte_buecher(p, quellen)
     melde_doppelte_adressen(p, rezepte, vergleichbar, "diese Adresse")
+    melde_doppelte_seiten(p, rezepte)
     for datei, gelesen in quellen.items():
         if gelesen:
             pruefe_quelle(p, datei, gelesen[0], sammlung)

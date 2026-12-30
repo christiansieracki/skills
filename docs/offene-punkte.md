@@ -112,7 +112,29 @@ gelöschten Rezept passiert und wer sich seine Kennung merkt.
 
 Ziel: Koch-Welle zum Lesen in der App, mit dem Hochladen (#107).
 
+### Koch-Plugin: Zwei Rezepte auf einer Buchseite
+
+Aus #89. Dieselbe Seite derselben Quelle gilt als doppelt, so stehen es Spec und
+Ticket. Stehen auf einer Seite zwei Rezepte, etwa zwei Dressings, oder beginnt
+eines auf der Seite, auf der das vorige endet, lässt sich nur das erste
+importieren. Der Skill nennt dann das vorhandene Rezept und bricht ab. Abhilfe
+wäre, bei gleicher Seite und anderem Titel zu fragen statt abzubrechen, und
+`pruefen.py` meldete nur gleiche Seite mit gleichem Titel.
+
+Ziel: Koch-Welle zum Sammelimport, spätestens mit #105. In den
+Masterclass-Workbooks stehen oft mehrere Rezepte auf einer Seite.
+
 ## Bewusst nicht gebaut
+
+### Koch-Plugin: Ein Foto, das falsch herum liegt
+
+Aus #89. `fotos.py` dreht nach dem EXIF. Wer das Handy flach über das Buch hält,
+bekommt manchmal eine falsche Orientierung, und die Seite liegt quer. Lesen kann
+Claude sie meist trotzdem, der Ausschnitt läge aber auch quer. Abhilfe wäre ein
+Schalter zum Drehen.
+
+Ziel: bewusst nicht. Auslöser: Ein Foto kommt quer an und lässt sich nicht
+einfach auf dem Handy drehen.
 
 ### Koch-Plugin: Webseiten, die den Abruf sperren
 

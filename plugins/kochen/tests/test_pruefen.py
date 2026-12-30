@@ -277,6 +277,45 @@ class Verstoesse(unittest.TestCase):
         self.assertTrue(gemeldet[0].startswith("quellen/qu-010003.md: adresse:"), gemeldet)
         self.assertIn(QWEB, gemeldet[0])
 
+    def test_dieselbe_seite_desselben_buchs_in_zwei_rezepten(self):
+        for seite, doppelt in (('"111-112"', True), ("113", False)):
+            with self.subTest(seite):
+                wurzel = rezeptsammlung(self)
+                schreibe(wurzel / "rezepte" / "re-010003-raita.md", REZEPT_BUCH
+                         .replace("kennung: re-010001", "kennung: re-010003")
+                         .replace("seite: 112", f"seite: {seite}"))
+
+                lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+
+                gemeldet = verstoesse(lauf.stdout)
+                self.assertEqual(len(gemeldet), 1 if doppelt else 0, lauf.stdout)
+                if doppelt:
+                    self.assertTrue(gemeldet[0].startswith("rezepte/re-010003-raita.md: seite:"),
+                                    gemeldet)
+                    self.assertIn(BUCH, gemeldet[0])
+
+    def test_dasselbe_buch_in_zwei_quellen(self):
+        faelle = [
+            ("dieselbe ISBN als ISBN-10", '"3-16-148410-X"', "Currybuch", True),
+            ("ohne ISBN derselbe Titel", None, "Erfundenes Currybuch", True),
+            ("eine andere Ausgabe", '"9780306406157"', "Erfundenes Currybuch", False),
+        ]
+        for fall, isbn, titel, doppelt in faelle:
+            with self.subTest(fall):
+                wurzel = rezeptsammlung(self)
+                schreibe(wurzel / "quellen" / "qu-010003.md", QUELLE_BUCH
+                         .replace("qu-010001", "qu-010003")
+                         .replace("titel: Erfundenes Currybuch", f"titel: {titel}")
+                         .replace('isbn: "9783161484100"\n', f"isbn: {isbn}\n" if isbn else ""))
+
+                lauf = fuehre_aus("pruefen.py", "--wurzel", wurzel)
+
+                gemeldet = verstoesse(lauf.stdout)
+                self.assertEqual(len(gemeldet), 1 if doppelt else 0, lauf.stdout)
+                if doppelt:
+                    self.assertTrue(gemeldet[0].startswith("quellen/qu-010003.md: titel:"), gemeldet)
+                    self.assertIn(QBUCH, gemeldet[0])
+
     def test_doppelte_kennung(self):
         wurzel = rezeptsammlung(self)
         schreibe(wurzel / "rezepte" / "re-010001-kichererbsencurry-kopie.md", REZEPT_BUCH)

@@ -27,7 +27,6 @@ import gzip
 import http.client
 import json
 import re
-import shutil
 import sys
 import urllib.error
 import urllib.parse
@@ -41,11 +40,12 @@ from adressen import (  # noqa: E402
     ADRESSE, als_uri, eigene_adresse, vergleichbar, webseite_von,
 )
 from kochdaten import (  # noqa: E402
-    REZEPT_PREFIX, Abbruch, finde_sammlung, konsole_vorbereiten,
-    zerlege_kennung,
+    REZEPT_PREFIX, Abbruch, SchonErfasst, feld_im_text, finde_sammlung,
+    konsole_vorbereiten, zerlege_kennung,
 )
 from pruefen import marker_zum_schreiben, verlange_erfasser  # noqa: E402
 from rezeptseite import MINDESTBREITE, Bild, Rezeptdaten, Seite, lies_rezeptdaten, lies_seite  # noqa: E402
+from zwischenordner import lege_ab, verlange_freie_kennung, verlange_neuen_ordner  # noqa: E402
 
 SEITE = "seite.html"
 SEITENTEXT = "seite.txt"
@@ -59,20 +59,9 @@ BILDER_HOECHSTENS = 60
 KOPF = {"User-Agent": "Mozilla/5.0 (compatible; kochen-rezeptimport)"}
 
 
-class SchonErfasst(Abbruch):
-    """Die Adresse gehört zu einem Rezept, das es schon gibt."""
-
-
 # --------------------------------------------------------------------------
 # Was die Rezeptsammlung schon hat
 # --------------------------------------------------------------------------
-
-def feld_im_text(text: str, feld: str) -> str:
-    """Ein Feld aus dem rohen Text, damit auch eine Datei mit einem Verstoß an
-    anderer Stelle zählt."""
-    m = re.search(rf"(?m)^{feld}:[ \t]*(\".*?\"|'.*?'|.+?)(?:\s+#.*)?\s*$", text)
-    return m.group(1).strip("\"'") if m else ""
-
 
 def brich_ab_wenn_erfasst(wurzel: Path, *adressen: str) -> None:
     gesucht = {vergleichbar(a) for a in adressen} - {None}
@@ -179,10 +168,7 @@ def hole(wurzel: Path, adresse: str, nach: Path) -> None:
     marker_zum_schreiben(wurzel)
     if not ADRESSE.fullmatch(adresse):
         raise Abbruch(f"{adresse}: eine Adresse beginnt mit http:// oder https://")
-    if nach.exists() and (not nach.is_dir() or any(nach.iterdir())):
-        raise Abbruch(f"{nach} muss ein neuer oder leerer Ordner sein.")
-    if nach.resolve().is_relative_to(wurzel):
-        raise Abbruch(f"{nach} liegt in der Rezeptsammlung. Vor der Freigabe kommt nichts hinein.")
+    verlange_neuen_ordner(wurzel, nach)
     brich_ab_wenn_erfasst(wurzel, adresse)
 
     try:
@@ -345,24 +331,14 @@ def uebernimm(wurzel: Path, von: Path, kennung: str, nummern: list[int]) -> None
     for nummer in nummern:
         if not 1 <= nummer <= len(angaben["bilder"]):
             raise Abbruch(f"Ein Bild {nummer} gibt es nicht, geholt sind {len(angaben['bilder'])}.")
-    for ordner in ("rezepte", "bilder", "sicherungen"):
-        for pfad in sorted((wurzel / ordner).glob(f"{kennung}*")):
-            raise Abbruch(f"{kennung} ist schon vergeben, es gibt "
-                          f"{pfad.relative_to(wurzel).as_posix()}.")
+    verlange_freie_kennung(wurzel, kennung)
 
     sicherung = f"sicherungen/{kennung}.html"
     kopien = [(von / SEITE, sicherung)]
     for stelle, nummer in enumerate(nummern, start=1):
         quelle = von / angaben["bilder"][nummer - 1]
         kopien.append((quelle, f"bilder/{kennung}-{stelle}{quelle.suffix}"))
-    try:
-        for quelle, ziel in kopien:
-            (wurzel / ziel).parent.mkdir(exist_ok=True)
-            shutil.copyfile(quelle, wurzel / ziel)
-    except OSError:
-        for _, ziel in kopien:
-            (wurzel / ziel).unlink(missing_ok=True)
-        raise
+    lege_ab(wurzel, kopien)
 
     print(f"adresse: {angaben['adresse']}")
     print(f"sicherung: {sicherung}")
