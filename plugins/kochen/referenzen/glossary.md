@@ -14,6 +14,9 @@ _Avoid_: Datenbank, Bibliothek, Kochbuch
 Die wortgetreue Abschrift eines Gerichts aus einer **Quelle**, in deren
 Sprache, mit deren Mengen und Einheiten. Wird nach dem Import nie verändert;
 alles, was dazukommt, steht in der **Erschließung** oder im **Kochprotokoll**.
+Ein eigenes Rezept kommt aus dem Kopf eines **Erfassers**: Es gibt wieder, was
+er angesagt hat, geordnet und von ihm freigegeben, und steht danach genauso
+fest.
 _Avoid_: Karte, Rezeptkarte
 
 **Erfasser**:
@@ -44,7 +47,8 @@ _Avoid_: Kategorie, Rezeptart, Gang
 Ein Buch, eine Webseite oder ein Dokument, aus dem **Rezepte** stammen, als
 eigener Eintrag, damit man es wiederfindet: beim Buch Titel, Autor und wo es
 steht, bei einer Webseite die Adresse und eine Sicherungskopie. Jedes Rezept
-verweist auf genau eine Quelle und nennt dort die Seite.
+verweist auf genau eine Quelle und nennt dort die Seite. Nur ein eigenes Rezept
+hat keine.
 _Avoid_: Herkunft, Referenz
 
 **Vormerkung**:

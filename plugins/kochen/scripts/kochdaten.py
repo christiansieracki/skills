@@ -42,7 +42,8 @@ EIGEN = "eigen"
 
 REZEPT_PREFIX = "re"
 QUELLE_PREFIX = "qu"
-KENNUNG = re.compile(rf"(?P<prefix>{REZEPT_PREFIX}|{QUELLE_PREFIX})-(?P<erfasser>\d{{2}})\d{{4}}")
+KENNUNG = re.compile(rf"(?P<prefix>{REZEPT_PREFIX}|{QUELLE_PREFIX})-(?P<erfasser>\d{{2}})"
+                     r"(?P<laufend>\d{4})")
 
 
 def zerlege_kennung(text) -> tuple[str, str] | None:

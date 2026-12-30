@@ -86,7 +86,8 @@ Das Feld `erfasser` einer Datei ist dieselbe Nummer, die in ihrer Kennung
 steht, und steht unter `erfasser` in `rezeptsammlung.json`.
 
 Die nächste Kennung nennt `scripts/kennung.py`: die höchste laufende Nummer des
-Erfassers plus eins. Eine Lücke bleibt frei.
+Erfassers plus eins. Eine Lücke bleibt frei, und eine Kennung, die noch in einem
+anderen Rezept steht, gilt als vergeben, auch wenn ihr Rezept fehlt.
 
 ## Frontmatter
 

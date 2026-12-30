@@ -28,7 +28,13 @@ bekommt ihn als `--wurzel "<wurzel>"`.
 3. Die Erfasser stehen in `<wurzel>/rezeptsammlung.json`. Ist es genau einer,
    ist er es. Sind es mehrere und das Gespräch sagt nicht, wer ansagt, frag.
 
-Fertig, wenn Wurzel und Erfassernummer feststehen.
+Nennt `pruefen.py` einen Verstoß in `rezeptsammlung.json` oder eine zu neue
+Formatversion, klär das zuerst mit dem Erfasser: Vorher gibt es keine Kennung,
+und er hätte umsonst diktiert. Verstöße in Rezepten und Quellen halten nichts
+auf, die nennst du am Ende.
+
+Fertig, wenn Wurzel und Erfassernummer feststehen und die Markerdatei ohne
+Verstoß ist.
 
 ### Einen Erfasser eintragen
 
@@ -59,29 +65,25 @@ ein Becher.
 ## 3. Erschließung
 
 Alle Felder aus „Erschließung“ und „Die normalisierte Zutatenliste“ im
-Datenmodell. Zwei Dinge sagt das Datenmodell nicht:
+Datenmodell. So kommst du zu den Werten:
 
-**Gleiches heißt gleich.** Die Einkaufsliste zählt nur zusammen, was in jedem
-Rezept denselben Namen und dieselbe Einheit trägt. Such deshalb jede Zutat,
-Küche und jedes Schlagwort mit Grep in `<wurzel>/rezepte/`, auch mit einem
-Synonym (Sahne, Schlagsahne, Rahm), und übernimm Schreibweise und Einheit, die
-es schon gibt.
+**Erst nachsehen, wie es schon heißt.** Such jede Zutat, Küche und jedes
+Schlagwort mit Grep in `<wurzel>/rezepte/`, auch mit einem Synonym (Sahne,
+Schlagsahne, Rahm), und übernimm Schreibweise und Einheit, die es schon gibt.
 
-**Umrechnen ist deine Schätzung.** Aus Löffeln, Bechern, Bund und Prisen werden
-Gramm oder Milliliter, bei Löffeln nach der Zutat: ein EL Mehl wiegt etwa 10 g,
-ein EL Zucker etwa 15 g. Was der Erfasser nicht beziffert hat, bleibt „nach
-Bedarf“, wenn es zum Würzen oder Einfetten dient. Bei allem anderen fehlt eine
-Menge, und du fragst danach.
+**Umrechnen ist deine Schätzung**, bei Löffeln nach der Zutat: ein EL Mehl wiegt
+etwa 10 g, ein EL Zucker etwa 15 g. Hat der Erfasser keine Menge genannt, ist
+das nur beim Würzen und Einfetten „nach Bedarf“. Bei allem anderen fehlt sie,
+und du fragst danach.
 
-Die Zeiten rechnest du aus den Schritten zusammen, Ruhen und Garen zählen zu
-`zeit_gesamt`.
+**Die Zeiten** rechnest du aus den Schritten zusammen.
 
 ## 4. Freigabe
 
 Zeig alles auf einmal, bevor etwas geschrieben wird:
 
 1. den Rezepttext, wie er in der Datei stehen wird
-2. die Erschließung: Portionen, Küche, Gerichtart, Hauptzutaten, Aufwand,
+2. die Portionen und die Erschließung: Küche, Gerichtart, Hauptzutaten, Aufwand,
    Zeiten und Schlagworte, die zweisprachigen auf Deutsch und Englisch
 3. die Zutatenliste als Tabelle: im Rezept, deutsch, englisch, Menge und Einheit
 4. wer als Erfasser eingetragen wird
@@ -91,9 +93,11 @@ Zeig alles auf einmal, bevor etwas geschrieben wird:
 
 Sag dazu, dass der Rezepttext danach feststeht und die Erschließung sich
 später korrigieren lässt. Antwortet der Erfasser auf eine Frage zum Rezept,
-gehört die Antwort in den Rezepttext, denn auch sie kommt von ihm.
+gehört die Antwort in den Rezepttext, denn auch sie kommt von ihm. Zeig dann
+den geänderten Rezepttext noch einmal.
 
-Fertig, wenn er den Rezepttext freigegeben hat und keine Frage offen ist.
+Fertig, wenn keine Frage offen ist und er den Rezepttext in genau dem Wortlaut
+freigegeben hat, der in die Datei kommt.
 
 ## 5. Schreiben und prüfen
 
@@ -112,5 +116,5 @@ Fertig, wenn er den Rezepttext freigegeben hat und keine Frage offen ist.
 Fertig, wenn „Keine Verstöße“ dasteht. Einen Verstoß behebst du im
 Frontmatter; der freigegebene Rezepttext bleibt, wie er ist.
 
-Zum Schluss nennst du Titel, Kennung und Datei. Verstöße in anderen Dateien,
-die Schritt 1 gezeigt hat, nennst du dazu, ohne sie zu ändern.
+Zum Schluss nennst du Titel, Kennung und Datei, dazu die Verstöße in anderen
+Dateien aus Schritt 1, ohne sie zu ändern.

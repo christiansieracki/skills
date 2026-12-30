@@ -45,6 +45,18 @@ class NaechsteKennung(unittest.TestCase):
 
         self.assertEqual(lauf.stdout, "re-010003\n", lauf.stderr)
 
+    def test_eine_kennung_auf_die_noch_ein_rezept_verweist_ist_nicht_frei(self):
+        # Sonst zeigte der Verweis nach dem nächsten Import auf ein anderes
+        # Gericht, und pruefen.py sähe es nicht.
+        wurzel = rezeptsammlung(self)
+        schreibe(wurzel / "rezepte" / "re-020001-omas-pfannkuchen.md", REZEPT_EIGEN.replace(
+            "grundrezepte: []", "grundrezepte: [re-010002]"))
+        (wurzel / "rezepte" / "re-010002-coconut-rice.md").unlink()
+
+        lauf = fuehre_aus("kennung.py", "rezept", "--erfasser", "01", "--wurzel", wurzel)
+
+        self.assertEqual(lauf.stdout, "re-010003\n", lauf.stderr)
+
     def test_zaehlt_eine_kennung_die_nur_im_frontmatter_steht(self):
         # Umbenannt, und das Frontmatter ist an anderer Stelle kaputt: Die
         # Kennung ist trotzdem vergeben.

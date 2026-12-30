@@ -100,6 +100,17 @@ App soll eine Einladung deshalb auch selbst annehmen, als eingefügten Link.
 
 Ziel: Koch-Welle zum Lesen in der App, mit dem App-Gerüst (#93).
 
+### Koch-Plugin: Die Kennung eines gelöschten Rezepts
+
+Aus #87. `kennung.py` zählt die höchste laufende Nummer im Ordner plus eins.
+Löscht ein Erfasser sein neuestes Rezept, bekommt das nächste dieselbe Kennung,
+außer ein anderes Rezept verweist noch darauf. Solange die Sammlung nur ein
+Ordner ist, schadet das nicht. In der App zeigten Kochprotokoll und Speiseplan
+dann auf ein anderes Gericht. Beim Hochladen ist zu klären, was mit einem
+gelöschten Rezept passiert und wer sich seine Kennung merkt.
+
+Ziel: Koch-Welle zum Lesen in der App, mit dem Hochladen (#107).
+
 ## Bewusst nicht gebaut
 
 ### Koch-Plugin: Vorratshaltung

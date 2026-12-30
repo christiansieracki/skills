@@ -14,51 +14,45 @@ Erfasser, der nicht in der Markerdatei steht.
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
-    REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, erfasser_text, finde_sammlung,
-    kennung_am_dateinamen, konsole_vorbereiten,
+    KENNUNG, REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, erfasser_text, finde_sammlung,
+    konsole_vorbereiten,
 )
 from pruefen import marker_zum_schreiben  # noqa: E402
 
 LETZTE = 9999
-KENNUNG_IM_KOPF = re.compile(r"^kennung:\s*[\"']?([a-z]{2}-\d{6})", re.MULTILINE)
 
 
-def vergebene_kennungen(ordner: Path) -> set[str]:
-    """Jede Kennung in `ordner`, aus dem Dateinamen und aus der Zeile `kennung:`.
+def laufende_nummern(wurzel: Path, nummer: str) -> set[int]:
+    """Die laufenden Nummern, die im Bereich des Erfassers nicht mehr frei sind.
 
-    Die Zeile wird im rohen Text gesucht, nicht über das Frontmatter: Auch ein
-    Rezept, dessen Frontmatter gerade nicht lesbar ist, hat seine Kennung.
+    Gezählt wird jede Rezeptkennung im Namen und im rohen Text der Rezepte,
+    nicht nur das Feld `kennung`: Auch ein Rezept mit unlesbarem Frontmatter
+    hat seine, und unter `grundrezepte` kann eine stehen, deren Rezept fehlt.
     """
-    ergebnis: set[str] = set()
-    for pfad in ordner.glob("*.md"):
-        am_namen = kennung_am_dateinamen(pfad.name)
-        if am_namen:
-            ergebnis.add(am_namen)
-        ergebnis.update(KENNUNG_IM_KOPF.findall(pfad.read_text(encoding="utf-8", errors="replace")))
+    ergebnis: set[int] = set()
+    for pfad in (wurzel / "rezepte").glob("*.md"):
+        text = pfad.name + "\n" + pfad.read_text(encoding="utf-8", errors="replace")
+        ergebnis.update(int(m["laufend"]) for m in KENNUNG.finditer(text)
+                        if (m["prefix"], m["erfasser"]) == (REZEPT_PREFIX, nummer))
     return ergebnis
 
 
-def naechste_kennung(wurzel: Path, prefix: str, ordner: str, nummer: str) -> str:
-    """Die höchste laufende Nummer des Erfassers plus eins.
-
-    Eine Lücke bleibt frei: Auf ein gelöschtes Rezept kann noch etwas zeigen.
-    """
+def naechste_rezeptkennung(wurzel: Path, nummer: str) -> str:
+    """Die höchste laufende Nummer des Erfassers plus eins."""
     marker = marker_zum_schreiben(wurzel)
     if nummer not in {e["nummer"] for e in marker["erfasser"]}:
         raise Abbruch(f"Die Erfassernummer {nummer} steht nicht in {wurzel / SAMMLUNG_MARKER}. "
                       f"Eingetragen sind: {erfasser_text(marker)}")
-    bereich = f"{prefix}-{nummer}"
-    laufend = max((int(k.removeprefix(bereich)) for k in vergebene_kennungen(wurzel / ordner)
-                   if k.startswith(bereich)), default=0) + 1
+    laufend = max(laufende_nummern(wurzel, nummer), default=0) + 1
     if laufend > LETZTE:
-        raise Abbruch(f"Der Bereich {bereich} ist voll, {LETZTE} ist die letzte Nummer.")
-    return f"{bereich}{laufend:04d}"
+        raise Abbruch(f"Erfasser {nummer} hat keine Kennung mehr frei, "
+                      f"{LETZTE} ist die letzte Nummer.")
+    return f"{REZEPT_PREFIX}-{nummer}{laufend:04d}"
 
 
 def main() -> int:
@@ -72,7 +66,7 @@ def main() -> int:
 
     try:
         wurzel = finde_sammlung(a.wurzel)
-        print(naechste_kennung(wurzel, REZEPT_PREFIX, "rezepte", a.erfasser))
+        print(naechste_rezeptkennung(wurzel, a.erfasser))
     except Abbruch as grund:
         print(grund, file=sys.stderr)
         return 2
