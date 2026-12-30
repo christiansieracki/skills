@@ -1,9 +1,0 @@
-{
-  "name": "koch-prototyp",
-  "private": true,
-  "type": "module",
-  "devDependencies": {
-    "qrcode": "1.5.4",
-    "wrangler": "4.177.0"
-  }
-}

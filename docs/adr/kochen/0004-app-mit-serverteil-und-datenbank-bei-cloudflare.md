@@ -13,8 +13,13 @@ Der Serverteil kennt jede Person und kann deshalb Haushalte trennen und
 gleichzeitige Änderungen zusammenführen, ohne dass die App Dateistände
 vergleicht. Und verschwindet der Anbieter, sind die Rezepte noch da.
 
-Belegt sind bisher nur die Grenzen des Tarifs, nicht der Betrieb. Das klärt der
-Prototyp (#92). Scheitert er, sind private GitHub-Repos der Ausweichweg.
+Ein Prototyp hat den Betrieb vom 26. bis 30.12.2026 ausprobiert (#92), und er
+trägt: Das Konto brauchte keine Zahlungskarte, Einladung und Zugang halten auf
+Android auch in der installierten App und über einen Neustart, ein gesperrter
+Zugang bekommt nichts mehr, und beim gleichzeitigen Abhaken auf zwei
+simulierten Geräten ging kein Haken verloren. Auf dem iPhone ist nur der
+Browser geprüft, nicht die installierte App. Die Messwerte stehen als Kommentar
+an #85.
 
 ## Considered Options
 
@@ -38,10 +43,14 @@ Prototyp (#92). Scheitert er, sind private GitHub-Repos der Ausweichweg.
 ## Consequences
 
 - Die Grenzen des kostenlosen Tarifs gehören zu jeder Entwurfsentscheidung:
-  100.000 Anfragen am Tag, 500 MB je Datenbank, 2 MB je Eintrag. Deshalb
-  werden Fotos vor dem Hochladen verkleinert, und die Einkaufsliste fragt nur
-  nach Neuem, solange sie offen ist. Die nächste Stufe kostet mindestens 5 $ im
-  Monat und braucht keinen Umbau.
+  100.000 Anfragen am Tag, 10 ms Rechenzeit je Anfrage, 500 MB je Datenbank,
+  2 MB je Eintrag. Deshalb werden Fotos vor dem Hochladen verkleinert, und die
+  Einkaufsliste fragt nur nach Neuem, solange sie offen ist. Die nächste Stufe
+  kostet mindestens 5 $ im Monat und braucht keinen Umbau.
+- Bilder liegen als Base64-Text in der Datenbank und dürfen höchstens 1,49 MB
+  groß sein, denn als Text wachsen sie um ein Drittel. Als Binärdaten kostete
+  ein Bild mit 1,8 MB im Prototyp rund 50 ms Rechenzeit beim Laden und 80 ms
+  beim Hochladen. Als Text sind es bei 1,4 MB 3 ms und 13 ms.
 - Die Daten aller Haushalte liegen im Konto des Betreibers, der sie technisch
   einsehen kann. Er sagt es den Haushalten vorher, und jeder kann seine Daten
   herunterladen und löschen lassen.

@@ -88,18 +88,17 @@ und ein Titel, der beide Sorten meint.
 
 Ziel: Welle 2, mit dem Zugriff auf Wissenskarten.
 
-### Koch-Plugin: Was der Prototyp klären muss
+### Koch-Plugin: Einladung und Zugang auf dem iPhone
 
-Aus dem Interview zum Umzug der Koch-App am 26.12.2026. App, Serverteil und
-Datenbank sollen im kostenlosen Tarif von Cloudflare laufen (ADR 0004 unter
-`docs/adr/kochen/`). Belegt sind nur die Grenzen des Tarifs. Der Prototyp zum
-Wegwerfen klärt: ob die Registrierung ohne Zahlungskarte geht; ob Einladung und
-Zugang auf iPhone und Android halten, auch nach dem Installieren der App vom
-Browser auf den Startbildschirm; ob zwei Geräte gleichzeitig abhaken können,
-ohne dass ein Haken verloren geht; ob das Hochladen vom Rechner klappt, auch
-mit Bildern. Hält das nicht, sind private GitHub-Repos der Ausweichweg.
+Aus #92. Der Prototyp lief auf dem iPhone nur im Browser. Ungeprüft ist, ob der
+Zugang dort auch in der App auf dem Home-Bildschirm gilt, ob er einen Neustart
+übersteht und ob er, auch auf Android, nach mehr als sieben Tagen ohne Nutzung
+noch da ist. Und auf Android lief die gescannte Einladung in eine
+Zeitüberschreitung, vermutlich in einem anderen Browser als dem, aus dem die
+App danach installiert wurde; der kopierte Link ging im Samsung-Browser. Die
+App soll eine Einladung deshalb auch selbst annehmen, als eingefügten Link.
 
-Ziel: Koch-Welle zum Prototyp (#92).
+Ziel: Koch-Welle zum Lesen in der App, mit dem App-Gerüst (#93).
 
 ## Bewusst nicht gebaut
 
@@ -747,6 +746,7 @@ Festgelegt im Interview zum Koch-Plugin am 20.12.2026, unabhängig von der
 Reihenfolge beim Volleyball. Die App liegt in einem eigenen privaten Repo.
 
 1. Koch-Welle zum Prototyp: Cloudflare ausprobieren, zum Wegwerfen.
+   Abgeschlossen am 30.12.2026 (#92), das Ergebnis steht in ADR 0004.
 2. Koch-Welle zum Datenmodell und Rezeptimport: `DATENMODELL.md`,
    Markerdatei, Einzelimport aus Webseite, Foto und Stichpunkten samt
    Erschließung.
