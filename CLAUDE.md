@@ -6,8 +6,9 @@ Claude-Code-Plugin-Marketplace. Enthält das Plugin `volleyball` unter
 Sammelimports in `plugins/volleyball/agents/`, dazu die Referenzen in
 `plugins/volleyball/referenzen/` und die Python-Skripte in
 `plugins/volleyball/scripts/`. Daneben das Plugin `kochen` unter
-`plugins/kochen/`, eine eigene Domäne ohne gemeinsamen Code: Datenmodell und
-Glossar in `plugins/kochen/referenzen/`, Skripte in `plugins/kochen/scripts/`.
+`plugins/kochen/`, eine eigene Domäne ohne gemeinsamen Code: ein Skill für den
+Rezeptimport, Datenmodell und Glossar in `plugins/kochen/referenzen/`, Skripte
+in `plugins/kochen/scripts/`.
 
 ## Agent skills
 

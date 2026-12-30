@@ -29,9 +29,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
     AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, QUELLE_PREFIX, QUELLENARTEN,
-    REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler,
+    REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler, finde_sammlung,
     kennung_am_dateinamen, konsole_vorbereiten, lies_frontmatter, lies_marker,
-    pruefe_formatversion, suche_wurzel, zerlege_kennung,
+    pruefe_formatversion, zerlege_kennung,
 )
 
 REZEPT_FELDER = {
@@ -96,6 +96,10 @@ class Pruefung:
 
     def melde(self, datei: str, feld: str, meldung: str) -> None:
         self.verstoesse.append((datei, feld, meldung))
+
+    def zeilen(self) -> list[str]:
+        """Je Verstoß eine Zeile für die Konsole."""
+        return [f"  - {datei}: {feld}: {meldung}" for datei, feld, meldung in self.verstoesse]
 
     def pflichttext(self, datei: str, daten: dict, feld: str, vorn: str = "") -> str | None:
         wert = daten.get(feld)
@@ -479,6 +483,28 @@ def pruefe_sammlung_marker(p: Pruefung, daten: dict) -> set[str]:
     return set(nummern)
 
 
+def verstoesse_im_marker(wurzel: Path, marker: dict) -> list[str]:
+    """Je Verstoß in rezeptsammlung.json eine Zeile, wie sie auf der Konsole steht."""
+    p = Pruefung(wurzel)
+    pruefe_sammlung_marker(p, marker)
+    return p.zeilen()
+
+
+def marker_zum_schreiben(wurzel: Path) -> dict:
+    """Die Markerdatei für ein Skript, das danach in die Rezeptsammlung schreibt.
+
+    Bricht ab, wenn die Formatversion neuer ist, als das Plugin kennt, oder
+    die Markerdatei Verstöße hat, etwa zwei Erfasser mit derselben Nummer.
+    """
+    pfad = wurzel / SAMMLUNG_MARKER
+    marker = lies_marker(pfad)
+    pruefe_formatversion(marker, pfad, schreiben=True)
+    zeilen = verstoesse_im_marker(wurzel, marker)
+    if zeilen:
+        raise Abbruch("\n".join([f"Zuerst {pfad} in Ordnung bringen:", *zeilen]))
+    return marker
+
+
 # --------------------------------------------------------------------------
 # Ablauf
 # --------------------------------------------------------------------------
@@ -556,18 +582,11 @@ def main() -> int:
                     help="nur diese Rezepte oder Quellen prüfen")
     a = ap.parse_args()
 
-    if a.wurzel is not None:
-        wurzel = a.wurzel.expanduser().resolve()
-        if not (wurzel / SAMMLUNG_MARKER).is_file():
-            print(f"In {wurzel} liegt keine {SAMMLUNG_MARKER}.", file=sys.stderr)
-            return 2
-    else:
-        start = a.dateien[0].resolve().parent if a.dateien else Path.cwd()
-        wurzel = suche_wurzel(start)
-        if wurzel is None:
-            print(f"Keine {SAMMLUNG_MARKER} gefunden. Das Skript in der Rezeptsammlung starten "
-                  f"oder den Pfad mit --wurzel angeben.", file=sys.stderr)
-            return 2
+    try:
+        wurzel = finde_sammlung(a.wurzel, a.dateien[0].resolve().parent if a.dateien else None)
+    except Abbruch as grund:
+        print(grund, file=sys.stderr)
+        return 2
 
     nur = None
     if a.dateien:
@@ -605,8 +624,8 @@ def main() -> int:
         print("\nKeine Verstöße.")
         return 0
     print(f"\n{anzahl(len(p.verstoesse), 'Verstoß', 'Verstöße')}:")
-    for datei, feld, meldung in p.verstoesse:
-        print(f"  - {datei}: {feld}: {meldung}")
+    for zeile in p.zeilen():
+        print(zeile)
     return 1
 
 

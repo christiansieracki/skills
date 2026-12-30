@@ -85,6 +85,9 @@ Ohne lesbaren Teil, `re-010001.md`, geht es auch.
 Das Feld `erfasser` einer Datei ist dieselbe Nummer, die in ihrer Kennung
 steht, und steht unter `erfasser` in `rezeptsammlung.json`.
 
+Die nächste Kennung nennt `scripts/kennung.py`: die höchste laufende Nummer des
+Erfassers plus eins. Eine Lücke bleibt frei.
+
 ## Frontmatter
 
 Rezepte und Quellen sind Markdown mit Frontmatter in YAML zwischen zwei Zeilen
@@ -120,6 +123,10 @@ ihren Mengen und Einheiten, auch Cups und Unzen. Er wird nach dem Import nie
 verändert, auch nicht für einen Tippfehler (ADR 0001). Alles, was dazukommt,
 steht im Frontmatter: die Angaben zur Quelle und die **Erschließung**, die
 korrigiert werden darf.
+
+Bei einem eigenen Rezept, `quelle: eigen`, ist der Erfasser die Quelle. Der
+Rezepttext ist, was er angesagt hat, geordnet und von ihm freigegeben, in
+seiner Sprache und mit seinen Einheiten. Danach gilt für ihn dasselbe.
 
 ```markdown
 ---
@@ -233,8 +240,8 @@ Rezepte beider Sprachen hinweg. Der Rezepttext bleibt daneben, wie er ist.
 
 `menge` und `einheit` stehen beide da oder beide nicht. Ohne beide heißt es
 „nach Bedarf“, etwa Salz zum Abschmecken. Cups, Unzen, Esslöffel und Bund
-rechnet Claude beim Import in Gramm oder Milliliter um; `stueck` bleibt für
-Zählbares wie Eier und Zwiebeln.
+rechnet Claude beim Import um: Festes in `g`, auch Mehl und Zucker, Flüssiges
+in `ml`. `stueck` bleibt für Zählbares wie Eier und Zwiebeln.
 
 ## Die Quelle
 
@@ -284,5 +291,7 @@ aufwärts.
 | Skript | Was es tut |
 |---|---|
 | `anlegen.py rezeptsammlung` | legt Markerdatei, README und Ordner einer Rezeptsammlung an, soweit sie fehlen |
+| `erfasser.py eintragen --name Erna --nummer 01` | trägt einen neuen Erfasser in die Markerdatei ein; eine Nummer oder einen Namen, den es schon gibt, lehnt es ab |
+| `kennung.py rezept --erfasser 01` | gibt die Kennung aus, die dieser Erfasser als nächste vergibt, und schreibt nichts |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |

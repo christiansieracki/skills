@@ -95,6 +95,23 @@ def suche_wurzel(start: Path | None = None) -> Path | None:
     return None
 
 
+def finde_sammlung(wurzel: Path | None, start: Path | None = None) -> Path:
+    """Der Ordner der Rezeptsammlung: `wurzel` aus `--wurzel`, sonst ab `start` aufwärts.
+
+    Bricht ab, wenn dort keine Markerdatei liegt.
+    """
+    if wurzel is not None:
+        wurzel = wurzel.expanduser().resolve()
+        if not (wurzel / SAMMLUNG_MARKER).is_file():
+            raise Abbruch(f"In {wurzel} liegt keine {SAMMLUNG_MARKER}.")
+        return wurzel
+    gefunden = suche_wurzel(start)
+    if gefunden is None:
+        raise Abbruch(f"Keine {SAMMLUNG_MARKER} gefunden. Das Skript in der Rezeptsammlung "
+                      f"starten oder den Pfad mit --wurzel angeben.")
+    return gefunden
+
+
 def lies_marker(pfad: Path) -> dict:
     """Liest die Markerdatei. Bricht ab, wenn sie kein JSON-Objekt ist."""
     try:
@@ -133,6 +150,11 @@ def pruefe_formatversion(daten: dict, pfad: Path, schreiben: bool) -> None:
             f"deshalb nichts daran.\nBitte zuerst das Plugin aktualisieren:\n"
             f"  {AKTUALISIEREN}"
         )
+
+
+def erfasser_text(marker: dict) -> str:
+    """Die eingetragenen Erfasser in einer Zeile: `01 Erna, 02 Paul`."""
+    return ", ".join(f"{e['nummer']} {e['name']}" for e in marker["erfasser"]) or "noch niemand"
 
 
 def schreibe_json(pfad: Path, daten: dict) -> None:

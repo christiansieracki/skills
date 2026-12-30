@@ -1,0 +1,94 @@
+"""Prüft `kennung.py` gegen künstliche Rezeptsammlungen.
+
+    <python> -m unittest discover -s plugins/kochen/tests
+
+Die Rezeptsammlung aus `arbeitsordner.py` hat zwei Rezepte von Erfasser 01 und
+eines von Erfasser 02.
+"""
+
+from __future__ import annotations
+
+import copy
+import unittest
+
+from arbeitsordner import (
+    FORMATVERSION, REZEPT_EIGEN, SAMMLUNG, fuehre_aus, inhalt, rezeptsammlung, schreibe,
+)
+
+
+class NaechsteKennung(unittest.TestCase):
+
+    def test_jeder_erfasser_zaehlt_in_seinem_eigenen_bereich_weiter(self):
+        wurzel = rezeptsammlung(self)
+
+        for nummer, erwartet in (("01", "re-010003"), ("02", "re-020002")):
+            with self.subTest(nummer):
+                lauf = fuehre_aus("kennung.py", "rezept", "--erfasser", nummer,
+                                  "--wurzel", wurzel)
+
+                self.assertEqual(lauf.returncode, 0, lauf.stderr)
+                # Nur die Kennung, damit der Skill die Ausgabe direkt nehmen kann.
+                self.assertEqual(lauf.stdout, erwartet + "\n")
+
+    def test_das_erste_rezept_eines_erfassers(self):
+        wurzel = rezeptsammlung(self, mit_beispielen=False)
+
+        lauf = fuehre_aus("kennung.py", "rezept", "--erfasser", "02", "--wurzel", wurzel)
+
+        self.assertEqual(lauf.stdout, "re-020001\n", lauf.stderr)
+
+    def test_eine_luecke_wird_nicht_wieder_vergeben(self):
+        wurzel = rezeptsammlung(self)
+        (wurzel / "rezepte" / "re-010001-kichererbsencurry.md").unlink()
+
+        lauf = fuehre_aus("kennung.py", "rezept", "--erfasser", "01", "--wurzel", wurzel)
+
+        self.assertEqual(lauf.stdout, "re-010003\n", lauf.stderr)
+
+    def test_zaehlt_eine_kennung_die_nur_im_frontmatter_steht(self):
+        # Umbenannt, und das Frontmatter ist an anderer Stelle kaputt: Die
+        # Kennung ist trotzdem vergeben.
+        wurzel = rezeptsammlung(self)
+        text = REZEPT_EIGEN.replace("re-020001", "re-020007").replace(
+            "titel: Omas Pfannkuchen", "titel: Omas: Pfannkuchen")
+        schreibe(wurzel / "rezepte" / "pfannkuchen.md", text)
+
+        lauf = fuehre_aus("kennung.py", "rezept", "--erfasser", "02", "--wurzel", wurzel)
+
+        self.assertEqual(lauf.stdout, "re-020008\n", lauf.stderr)
+
+    def test_gibt_keine_kennung_aus_die_es_nicht_geben_darf(self):
+        doppelt = copy.deepcopy(SAMMLUNG)
+        doppelt["erfasser"][1]["nummer"] = "01"
+        faelle = [
+            ("unbekannter Erfasser", SAMMLUNG, "03", "01 Erfasserin Eins, 02 Erfasser Zwei"),
+            ("zwei Erfasser mit derselben Nummer", doppelt, "01", "erfasser[2].nummer:"),
+            ("neuere Formatversion", dict(SAMMLUNG, formatversion=FORMATVERSION + 1), "01",
+             "Plugin aktualisieren"),
+        ]
+        for fall, marker, nummer, meldung in faelle:
+            with self.subTest(fall):
+                wurzel = rezeptsammlung(self, marker=marker)
+                vorher = inhalt(wurzel)
+
+                lauf = fuehre_aus("kennung.py", "rezept", "--erfasser", nummer,
+                                  "--wurzel", wurzel)
+
+                self.assertEqual(lauf.returncode, 2, lauf.stdout + lauf.stderr)
+                self.assertEqual(lauf.stdout, "")
+                self.assertIn(meldung, lauf.stderr)
+                self.assertEqual(inhalt(wurzel), vorher)
+
+    def test_der_bereich_eines_erfassers_ist_voll(self):
+        wurzel = rezeptsammlung(self)
+        schreibe(wurzel / "rezepte" / "re-019999.md", REZEPT_EIGEN)
+
+        lauf = fuehre_aus("kennung.py", "rezept", "--erfasser", "01", "--wurzel", wurzel)
+
+        self.assertEqual(lauf.returncode, 2, lauf.stdout + lauf.stderr)
+        self.assertEqual(lauf.stdout, "")
+        self.assertIn("9999", lauf.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

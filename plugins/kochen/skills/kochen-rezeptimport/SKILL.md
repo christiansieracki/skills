@@ -1,0 +1,116 @@
+---
+name: kochen-rezeptimport
+description: Legt ein eigenes Rezept aus Stichpunkten oder einem Diktat in der Rezeptsammlung an, mit Kennung, zweisprachiger Erschließung und normalisierter Zutatenliste, und trägt neue Erfasser ein. Use when the user dictates or jots down a recipe from memory, wants to add or save a recipe to the Rezeptsammlung, or wants to register a new Erfasser.
+---
+
+# Rezeptimport
+
+Ein Erfasser sagt ein Rezept an, daraus wird eine Datei unter `rezepte/`, die
+`pruefen.py` besteht. Geschrieben wird erst nach der Freigabe, denn der
+**Rezepttext** ändert sich danach nie mehr.
+
+Bisher nimmt der Skill nur eigene Rezepte auf, `quelle: eigen`. Kommt der
+Erfasser mit einer Webseite, einem Foto oder einem Buch, sag ihm, dass dieser
+Import noch fehlt. Als eigenes Rezept angelegt verlöre es seine Quelle.
+
+## 1. Rezeptsammlung und Erfasser
+
+`<python>` heißt `python3`, unter Windows `python`. Schlägt der eine fehl,
+nimm den anderen. `<wurzel>` ist der Ordner der Rezeptsammlung; jedes Skript
+bekommt ihn als `--wurzel "<wurzel>"`.
+
+1. `<python> "${CLAUDE_PLUGIN_ROOT}/scripts/pruefen.py"` nennt die Wurzel und was
+   gerade nicht stimmt. Findet es keine Rezeptsammlung, frag, wo sie liegt.
+   Gibt es noch keine, frag, wo sie hinsoll, und leg sie dort an:
+   `<python> "${CLAUDE_PLUGIN_ROOT}/scripts/anlegen.py" rezeptsammlung --wurzel "<wurzel>"`
+2. `${CLAUDE_PLUGIN_ROOT}/referenzen/DATENMODELL.md` lesen. Dort steht, welche
+   Felder ein Rezept hat, was hineindarf und wie Frontmatter geschrieben wird.
+3. Die Erfasser stehen in `<wurzel>/rezeptsammlung.json`. Ist es genau einer,
+   ist er es. Sind es mehrere und das Gespräch sagt nicht, wer ansagt, frag.
+
+Fertig, wenn Wurzel und Erfassernummer feststehen.
+
+### Einen Erfasser eintragen
+
+Wer noch nicht in der Liste steht, bekommt einen Eintrag. Frag nach dem Namen,
+schlag die nächste freie Nummer vor, der erste bekommt `01`, und trag ihn nach
+dem Ja ein:
+
+```
+<python> "${CLAUDE_PLUGIN_ROOT}/scripts/erfasser.py" eintragen --name "<name>" --nummer <nn> --wurzel "<wurzel>"
+```
+
+Eine Nummer oder ein Name, den es schon gibt, wird abgelehnt, und die Meldung
+nennt, wer eingetragen ist. Die Nummer steckt danach in jeder Kennung dieses
+Erfassers und bleibt deshalb, wie sie ist.
+
+## 2. Rezepttext
+
+Die Quelle ist der Erfasser selbst. Der Rezepttext ist, was er gesagt hat, in
+seiner Sprache und mit seinen Mengen und Einheiten: „ein Becher Sahne“ bleibt
+ein Becher.
+
+- Du darfst ordnen: Überschrift, Zutaten, Schritte in der Reihenfolge des
+  Kochens. Füllwörter, Versprecher und Selbstkorrekturen fallen weg, es gilt
+  das zuletzt Gesagte.
+- Jeder Schritt, jede Zutat und jede Zahl darin kommt vom Erfasser. Was dir
+  fehlt oder seltsam vorkommt, wird eine Frage in Schritt 4.
+
+## 3. Erschließung
+
+Alle Felder aus „Erschließung“ und „Die normalisierte Zutatenliste“ im
+Datenmodell. Zwei Dinge sagt das Datenmodell nicht:
+
+**Gleiches heißt gleich.** Die Einkaufsliste zählt nur zusammen, was in jedem
+Rezept denselben Namen und dieselbe Einheit trägt. Such deshalb jede Zutat,
+Küche und jedes Schlagwort mit Grep in `<wurzel>/rezepte/`, auch mit einem
+Synonym (Sahne, Schlagsahne, Rahm), und übernimm Schreibweise und Einheit, die
+es schon gibt.
+
+**Umrechnen ist deine Schätzung.** Aus Löffeln, Bechern, Bund und Prisen werden
+Gramm oder Milliliter, bei Löffeln nach der Zutat: ein EL Mehl wiegt etwa 10 g,
+ein EL Zucker etwa 15 g. Was der Erfasser nicht beziffert hat, bleibt „nach
+Bedarf“, wenn es zum Würzen oder Einfetten dient. Bei allem anderen fehlt eine
+Menge, und du fragst danach.
+
+Die Zeiten rechnest du aus den Schritten zusammen, Ruhen und Garen zählen zu
+`zeit_gesamt`.
+
+## 4. Freigabe
+
+Zeig alles auf einmal, bevor etwas geschrieben wird:
+
+1. den Rezepttext, wie er in der Datei stehen wird
+2. die Erschließung: Portionen, Küche, Gerichtart, Hauptzutaten, Aufwand,
+   Zeiten und Schlagworte, die zweisprachigen auf Deutsch und Englisch
+3. die Zutatenliste als Tabelle: im Rezept, deutsch, englisch, Menge und Einheit
+4. wer als Erfasser eingetragen wird
+5. die offenen Fragen, jede mit deiner empfohlenen Antwort. Die Portionen
+   gehören dazu, wenn der Erfasser sie nicht genannt hat. Was du geschätzt hast,
+   steht hier als Schätzung.
+
+Sag dazu, dass der Rezepttext danach feststeht und die Erschließung sich
+später korrigieren lässt. Antwortet der Erfasser auf eine Frage zum Rezept,
+gehört die Antwort in den Rezepttext, denn auch sie kommt von ihm.
+
+Fertig, wenn er den Rezepttext freigegeben hat und keine Frage offen ist.
+
+## 5. Schreiben und prüfen
+
+1. Die Kennung unmittelbar vor dem Schreiben holen, für jedes Rezept neu:
+
+   ```
+   <python> "${CLAUDE_PLUGIN_ROOT}/scripts/kennung.py" rezept --erfasser <nn> --wurzel "<wurzel>"
+   ```
+
+   Kommt keine, nennt die Meldung den Grund. Dann wird nichts geschrieben.
+2. Die Datei `<wurzel>/rezepte/<kennung>-<titel>.md` in UTF-8 anlegen, der Titel klein,
+   mit Bindestrichen und ohne Umlaute: `re-010003-omas-kaesekuchen.md`. Mit
+   `quelle: eigen` stehen `seite`, `adresse` und `sicherung` nicht da.
+3. `<python> "${CLAUDE_PLUGIN_ROOT}/scripts/pruefen.py" --wurzel "<wurzel>" rezepte/<datei>`
+
+Fertig, wenn „Keine Verstöße“ dasteht. Einen Verstoß behebst du im
+Frontmatter; der freigegebene Rezepttext bleibt, wie er ist.
+
+Zum Schluss nennst du Titel, Kennung und Datei. Verstöße in anderen Dateien,
+die Schritt 1 gezeigt hat, nennst du dazu, ohne sie zu ändern.
