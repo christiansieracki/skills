@@ -141,7 +141,11 @@ class Aufbereiten(FotosTest):
         gut = lege_foto_an(self.handy / "gut.jpg", 600, 800)
         kaputt = self.handy / "kaputt.jpg"
         kaputt.write_bytes(b"kein Bild")
-        for foto in (kaputt, self.handy / "fehlt.jpg"):
+        # Hinter dem Kopf eines PNG steht Unsinn.
+        defekt = self.handy / "defekt.png"
+        Image.new("RGB", (60, 80)).save(defekt)
+        defekt.write_bytes(defekt.read_bytes()[:33] + b"\0\0\0\x04\1\2\3\4" + bytes(40))
+        for foto in (kaputt, defekt, self.handy / "fehlt.jpg"):
             with self.subTest(foto.name):
                 lauf = self.bereite_auf(gut, foto)
 
@@ -179,6 +183,25 @@ class Aufbereiten(FotosTest):
         self.assertEqual(lauf.returncode, 0, lauf.stderr)
         with Image.open(self.zwischen / "seite-1.jpg") as seite:
             self.assertEqual(seite.info.get("icc_profile"), profil)
+
+
+    @BRAUCHT_PILLOW
+    def test_was_kein_gewoehnliches_foto_ist_behaelt_seine_farben(self):
+        durchsichtig = Image.new("RGBA", (60, 80), (0, 0, 0, 0))
+        durchsichtig.paste((*GRUEN, 255), (0, 40, 60, 80))
+        for name, bild, oben in (
+                ("scan.png", Image.new("I;16", (60, 80), 128 * 256), (128, 128, 128)),
+                ("ausgeschnitten.png", durchsichtig, (255, 255, 255))):
+            with self.subTest(name):
+                bild.save(self.handy / name)
+                self.zwischen = leerer_ordner(self)
+
+                lauf = self.bereite_auf(self.handy / name)
+
+                self.assertEqual(lauf.returncode, 0, lauf.stderr)
+                with Image.open(self.zwischen / "seite-1.jpg") as seite:
+                    farbe = seite.convert("RGB").getpixel((30, 10))
+                self.assertTrue(all(abs(a - b) < 4 for a, b in zip(farbe, oben)), farbe)
 
 
 class Ausschneiden(FotosTest):
@@ -237,6 +260,24 @@ class Ausschneiden(FotosTest):
             self.assertTrue(ist_gruen(vorschau.getpixel((vorschau.width - 200, 250))))
 
     @BRAUCHT_PILLOW
+    def test_die_vorschau_ueberschreibt_nicht_das_foto(self):
+        foto = lege_foto_an(self.zwischen / "bild-1-vorschau.jpg", 600, 800)
+        vorher = inhalt(self.zwischen)
+
+        self.pruefe_abbruch(self.schneide(foto, *GERICHT), "Foto")
+
+        self.assertEqual(inhalt(self.zwischen), vorher)
+
+    @BRAUCHT_PILLOW
+    def test_ohne_vorschau_bleibt_auch_kein_ausschnitt(self):
+        foto = lege_foto_an(self.handy / "IMG_1.jpg", 600, 800)
+        (self.zwischen / "bild-1-vorschau.jpg").mkdir()
+
+        self.pruefe_abbruch(self.schneide(foto, *GERICHT), "bild-1-vorschau.jpg")
+
+        self.assertFalse(self.ziel.exists())
+
+    @BRAUCHT_PILLOW
     def test_was_nicht_stimmt_schreibt_nichts(self):
         foto = lege_foto_an(self.handy / "IMG_1.jpg", 60, 80)
         self.ziel.write_bytes(b"der letzte Ausschnitt")
@@ -246,6 +287,7 @@ class Ausschneiden(FotosTest):
             ("über 100", (10, 10, 40, 101), None, "101"),
             ("kein .jpg", (10, 10, 40, 90), self.zwischen / "bild.png", ".jpg"),
             ("Ziel ist das Foto", (10, 10, 40, 90), foto, "Foto"),
+            ("kein ganzer Pixel", (1, 10, 2, 90), None, "Pixel"),
             ("Ziel in der Sammlung", (10, 10, 40, 90), self.wurzel / "bilder" / "x.jpg",
              "Rezeptsammlung"),
         ]
@@ -306,7 +348,10 @@ class Uebernehmen(FotosTest):
         # Trüge den Ort der Aufnahme in die App.
         original = self.zwischen / "IMG_2.jpg"
         original.write_bytes(b"\xff\xd8\xff\xe1\x00\x20Exif\0\0MM")
+        vorschau = self.zwischen / "bild-1-vorschau.jpg"
+        vorschau.write_bytes(gut.read_bytes())
         faelle = [
+            ("Vorschau statt Ausschnitt", "re-010003", [vorschau], "Vorschau"),
             ("Rezept gibt es schon", "re-010001", [gut], "re-010001"),
             ("Cover gibt es schon", "qu-010001", [gut], "qu-010001-cover.jpg"),
             ("zwei Cover", "qu-010003", self.bilder, "ein Bild"),

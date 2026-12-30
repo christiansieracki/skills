@@ -41,7 +41,7 @@ from adressen import (  # noqa: E402
 )
 from kochdaten import (  # noqa: E402
     REZEPT_PREFIX, Abbruch, SchonErfasst, feld_im_text, finde_sammlung,
-    konsole_vorbereiten, zerlege_kennung,
+    konsole_vorbereiten, rezept_in_worten, rohe_dateien, zerlege_kennung,
 )
 from pruefen import marker_zum_schreiben, verlange_erfasser  # noqa: E402
 from rezeptseite import MINDESTBREITE, Bild, Rezeptdaten, Seite, lies_rezeptdaten, lies_seite  # noqa: E402
@@ -65,21 +65,17 @@ KOPF = {"User-Agent": "Mozilla/5.0 (compatible; kochen-rezeptimport)"}
 
 def brich_ab_wenn_erfasst(wurzel: Path, *adressen: str) -> None:
     gesucht = {vergleichbar(a) for a in adressen} - {None}
-    for pfad in sorted((wurzel / "rezepte").glob("*.md")):
-        text = pfad.read_text(encoding="utf-8", errors="replace")
+    for datei, text in rohe_dateien(wurzel, "rezepte"):
         if vergleichbar(feld_im_text(text, "adresse")) in gesucht:
-            raise SchonErfasst(
-                f"Diese Adresse ist schon erfasst: {feld_im_text(text, 'kennung')} "
-                f"„{feld_im_text(text, 'titel')}“, {pfad.relative_to(wurzel).as_posix()}")
+            raise SchonErfasst(f"Diese Adresse ist schon erfasst: {rezept_in_worten(datei, text)}")
 
 
 def quelle_zu(wurzel: Path, adresse: str) -> str | None:
     """Kennung und Datei der Quelle, die diese Webseite schon führt."""
-    for pfad in sorted((wurzel / "quellen").glob("*.md")):
-        text = pfad.read_text(encoding="utf-8", errors="replace")
+    for datei, text in rohe_dateien(wurzel, "quellen"):
         if (feld_im_text(text, "art") == "webseite"
                 and webseite_von(feld_im_text(text, "adresse")) == webseite_von(adresse)):
-            return f"{feld_im_text(text, 'kennung')}, {pfad.relative_to(wurzel).as_posix()}"
+            return f"{feld_im_text(text, 'kennung')}, {datei}"
     return None
 
 

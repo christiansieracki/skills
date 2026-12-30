@@ -9,10 +9,10 @@ und 5 dazukommt.
   in dem sie liegen: Ausschneiden geht nur aus der Datei.
 - **Das Buch.** Nennt der Erfasser nur einen Titel, sieh in `<wurzel>/quellen/`
   nach. Steht das Buch dort, nimmst du Titel, Autor und ISBN von dort.
-- **Bei einem neuen Buch** dazu ein Foto vom Cover und eins von der Seite mit
-  der ISBN, vorn im Impressum oder hinten am Strichcode, und wo das Buch steht.
-  Hat er davon etwas nicht, geht es auch ohne; nur Titel und Autor müssen sein.
-  Nennt das Buch keinen Autor, gilt der Herausgeber, sonst der Verlag.
+- **Bei einem Buch, das dort nicht steht,** ein Foto vom Cover und eins von der
+  Seite mit der ISBN, vorn im Impressum oder hinten am Strichcode, und wo das
+  Buch steht. Frag gleich danach. Hat er davon etwas nicht, geht es auch ohne;
+  nur Titel und Autor müssen sein.
 
 Ein Import ergibt ein Rezept, auch wenn es über zwei Seiten geht. Zeigen die
 Fotos mehrere, frag, welches.
@@ -21,7 +21,8 @@ Fotos mehrere, frag, welches.
 
 `<zwischen>` ist ein neuer Ordner außerhalb der Rezeptsammlung, im Scratchpad
 oder im Temp-Verzeichnis. Die Rezeptseiten zuerst, in der Reihenfolge des Buchs,
-dann Cover und Impressum:
+dann Cover und Impressum. Fotos, die später kommen, bekommen einen eigenen neuen
+Ordner.
 
 ```
 <python> "${CLAUDE_PLUGIN_ROOT}/scripts/fotos.py" aufbereiten "<foto>" "<foto>" --nach "<zwischen>" --wurzel "<wurzel>"
@@ -45,15 +46,16 @@ nicht zu sehen, frag danach.
 <python> "${CLAUDE_PLUGIN_ROOT}/scripts/quelle.py" buch --titel "<titel>" --autor "<autor>" --isbn <isbn> --seite <seite> --wurzel "<wurzel>"
 ```
 
-Ohne ISBN fällt `--isbn` weg.
+Ohne ISBN fällt `--isbn` weg. `--isbn` bekommt nur die Ziffern und ein X am Ende.
 
 | Rückgabe | Was du tust |
 |---|---|
 | 0, eine Quelle | Das Buch gibt es schon, das Rezept bekommt diese Kennung als `quelle`. |
-| 0, mehrere Quellen | Frag, welche gilt. |
-| 0, „noch keine“ | Das Buch wird bei „Schreiben“ als Quelle angelegt. |
+| 0, mehrere Quellen | Das sind Ausgaben desselben Buchs. Frag, welche er hat. Steht dort „schon erfasst“, gilt für sie die Zeile zu Rückgabe 1. |
+| 0, „noch keine“ | Das Buch wird bei „Schreiben“ als Quelle angelegt. Fehlen Cover, ISBN oder Standort noch, frag jetzt danach. |
+| 0, „noch keine“, darunter „Ähnlich“ | Vergleich mit den genannten Büchern: Untertitel, abgekürzter Vorname? Im Zweifel frag. Ist es dasselbe, ruf das Skript noch einmal mit Titel und Autor von dort auf. |
 | 1 | Die Seite ist schon erfasst. Nenn dem Erfasser das Rezept aus der Meldung und beende den Import, auch wenn dort ein anderes Gericht steht. |
-| 2 | Die Meldung nennt den Grund. Stimmt die Prüfziffer nicht, lies die ISBN noch einmal vom Foto ab. |
+| 2 | Die Meldung nennt den Grund. Ist die ISBN ungültig, lies sie noch einmal vom Foto ab. Steht sie so im Buch, lass sie weg, auch in der Quelle. |
 
 ## Der Rezepttext
 
@@ -86,7 +88,8 @@ bei einem neuen Buch das Cover, bis an die Kanten des Buchs.
 
 `<foto>` ist das Foto selbst, nicht `seite-1.jpg`, denn es hat mehr Pixel. Das
 Rechteck misst du an der aufbereiteten Seite, in ganzen Prozent. Es fasst das
-ganze Bild und endet vor dem Text daneben. Das Cover heißt `cover.jpg`.
+ganze Bild und endet vor dem Text daneben. Das Cover heißt `cover.jpg`. Bilder zu
+anderen Rezepten, Porträts und Verzierungen bleiben weg.
 
 Neben jedem Ausschnitt entsteht `bild-1-vorschau.jpg`: die Seite mit rotem
 Rahmen, daneben der Ausschnitt. Sieh sie dir an und schneide neu, solange Text
@@ -98,7 +101,9 @@ weggelassen ist.
 ## Zur Freigabe dazu
 
 - die Quelle: die vorhandene mit Kennung, oder eine neue mit Titel, Autor,
-  Verlag, ISBN, Sprache, Cover und Standort. Was davon fehlt, nennst du.
+  Verlag, ISBN, Sprache, Cover und Standort. Was davon fehlt, nennst du. Fehlt
+  der vorhandenen etwas, das die Fotos zeigen, vor allem die ISBN, schlag vor, es
+  dort nachzutragen.
 - die Seite
 - die Vorschau jedes Ausschnitts, mit dem, was die Umgebung hergibt, sonst mit
   dem Pfad. Die sauberen zusammen mit der Empfehlung, sie zu behalten; die
@@ -112,7 +117,8 @@ abweicht.
 
 ## Schreiben
 
-1. **Quelle**, wenn es noch keine gab. Zuerst ihre Kennung:
+1. **Quelle.** In die vorhandene trägst du nach, was freigegeben ist. Gab es noch
+   keine, zuerst ihre Kennung:
 
    ```
    <python> "${CLAUDE_PLUGIN_ROOT}/scripts/kennung.py" quelle --erfasser <nn> --wurzel "<wurzel>"
@@ -134,9 +140,10 @@ abweicht.
    <python> "${CLAUDE_PLUGIN_ROOT}/scripts/fotos.py" uebernehmen --kennung <kennung> --bilder "<zwischen>/bild-1.jpg" "<zwischen>/bild-2.jpg" --wurzel "<wurzel>"
    ```
 
+   Ab hier ist die Kennung vergeben: Klappt das Schreiben nicht gleich, bleibt es
+   bei ihr.
 4. **Rezept** mit dieser Kennung anlegen, mit `quelle`, `seite` und der Zeile
    `bilder` aus der Ausgabe. Zwei Seiten stehen in Anführungszeichen:
-   `seite: "112-113"`. Ab hier ist die Kennung vergeben: Klappt das Schreiben
-   nicht gleich, bleibt es bei ihr.
+   `seite: "112-113"`.
 
-Danach mit `pruefen.py` das Rezept prüfen und eine neue Quelle mit.
+Danach mit `pruefen.py` das Rezept prüfen und eine neue oder ergänzte Quelle mit.

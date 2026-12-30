@@ -28,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adressen import ADRESSE, ohne_beiwerk, vergleichbar, webseite_von  # noqa: E402
-from buecher import Buch, isbn_13, seiten  # noqa: E402
+from buecher import SEITE_FORM, Buch, isbn_13, seiten  # noqa: E402
 from kochdaten import (  # noqa: E402
     AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, QUELLE_PREFIX, QUELLENARTEN,
     REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler, erfasser_text,
@@ -305,8 +305,8 @@ def pruefe_quellenangaben(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung)
             p.melde(datei, feld, f"gehört nicht in ein Rezept {erklaerung}")
     seite = fm.get("seite")
     if "seite" in gefordert and seite is not None and not (
-            (ganzzahl(seite) and seite > 0) or text(seite)):
-        p.melde(datei, "seite", f"muss eine Seitenzahl sein, steht da: {zeige(seite)}")
+            (ganzzahl(seite) and seite > 0) or (text(seite) and seiten(seite))):
+        p.melde(datei, "seite", f"muss {SEITE_FORM} sein, steht da: {zeige(seite)}")
     if "adresse" in gefordert and fm.get("adresse") is not None:
         p.adresse(datei, fm, pflicht_bei=None)
         adresse = fm["adresse"]
@@ -598,10 +598,10 @@ def melde_doppelte_seiten(p: Pruefung, dateien: dict[str, tuple[dict, str] | Non
         quelle, seite, kennung = (fm.get(feld) for feld in ("quelle", "seite", "kennung"))
         if quelle == EIGEN or not isinstance(quelle, str) or not isinstance(seite, (int, str)):
             continue
-        for einzelne in sorted(seiten(seite)):
+        for einzelne in sorted(seiten(seite) or ()):
             schon, deren_kennung = gesehen.setdefault((quelle, einzelne), (datei, kennung))
             if deren_kennung != kennung:
-                p.melde(datei, "seite", f"von Seite {einzelne} dieser Quelle gibt es schon {schon}")
+                p.melde(datei, "seite", f"von dieser Seite derselben Quelle gibt es schon {schon}")
                 break
 
 

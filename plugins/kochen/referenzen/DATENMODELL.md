@@ -177,7 +177,7 @@ Die Zwiebel fein hacken …
 | `titel` | ja | wie in der Quelle |
 | `sprache` | ja | Sprache des Rezepttexts als Kürzel: `de`, `en`, … |
 | `quelle` | ja | Kennung einer Quelle unter `quellen/`, oder `eigen` für ein Rezept aus dem Kopf eines Erfassers |
-| `seite` | bei Buch und Dokument | Seite, wie sie in der Quelle steht: `112`, über zwei Seiten `"112-113"`, auch `"xii"` |
+| `seite` | bei Buch und Dokument | Seite, wie sie in der Quelle steht: `112`, über zwei Seiten `"112-113"`, auch `"xii"`; eine Zahl in anderer Form wie `112f` ist ein Verstoß, weil sie sich nicht vergleichen lässt |
 | `adresse` | bei Webseite | die Adresse genau dieses Rezepts, mit `http://` oder `https://`, ohne Sprungmarke und Zählparameter, siehe „Duplikate“ |
 | `sicherung` | bei Webseite | Pfad unter `sicherungen/` zur Sicherungskopie der Seite, etwa `sicherungen/re-010002.html` |
 | `portionen` | ja | für wie viele Portionen das Rezept gerechnet ist, ganze Zahl ab 1 |
@@ -286,7 +286,10 @@ Haben beide eine ISBN, entscheidet sie, und eine ISBN-10 gilt wie die ISBN-13
 desselben Buchs. Eine andere Ausgabe mit eigener ISBN ist eine eigene Quelle,
 denn sie hat andere Seiten. Fehlt einem von beiden die ISBN, gelten Titel und Autor,
 ohne Groß- und Kleinschreibung und Satzzeichen. Beim Autor zählt die Reihenfolge
-der Namen nicht, und von mehreren Autoren darf einer fehlen.
+der Namen nicht, „und“ und „mit“ auch auf Englisch zählen nicht, und es reicht,
+wenn alle Namen des einen beim anderen stehen: Von mehreren Autoren dürfen
+welche fehlen. Nennt ein Buch keinen Autor, steht unter `autor` der Herausgeber,
+sonst der Verlag.
 
 Eine Webseite ist eine einzige Quelle für alle Rezepte von ihr, erkannt am Host ihrer
 Adresse ohne `www.`. Die Adresse des einzelnen Rezepts und seine Sicherungskopie
@@ -316,8 +319,9 @@ Weiterleitungen.
 
 Python mit Standardbibliothek, aufgerufen mit dem Python des Rechners. Nur
 `fotos.py` braucht Pillow und für HEIC dazu pillow-heif, freiwillig wie beim
-Volleyball-Plugin (dessen ADR-0005): Fehlt eins, nennt es den Befehl zum
-Installieren und schreibt nichts. Jedes
+Volleyball-Plugin (dessen ADR-0005): Fehlt eins, das ein Foto braucht, nennt es
+den Befehl zum Installieren und schreibt nichts, auch nicht die übrigen Fotos.
+Jedes
 nimmt `--wurzel PFAD`; ohne sucht es die Markerdatei ab dem aktuellen Ordner
 aufwärts.
 
@@ -328,9 +332,9 @@ aufwärts.
 | `kennung.py rezept --erfasser 01` | gibt die Kennung aus, die dieser Erfasser als nächste vergibt, und schreibt nichts; ebenso `kennung.py quelle` |
 | `webseite.py holen --adresse … --nach ORDNER` | holt eine Seite mit Text und Bildern in einen Zwischenordner und nennt ihre strukturierten Rezeptdaten (schema.org als JSON-LD); schreibt nichts in die Rezeptsammlung; Rückgabe 1, wenn die Adresse schon erfasst ist |
 | `webseite.py uebernehmen --von ORDNER --kennung re-010003 --bilder 1 3` | legt daraus Sicherungskopie und gewählte Bilder unter der Kennung ab und gibt `adresse`, `sicherung` und `bilder` für das Frontmatter aus |
-| `quelle.py buch --titel … --autor … --isbn … --seite 112` | nennt die Quelle, die dieses Buch schon führt, oder „noch keine“, und schreibt nichts; Rückgabe 1, wenn die Seite schon erfasst ist |
+| `quelle.py buch --titel … --autor … --isbn … --seite 112` | nennt die Quelle, die dieses Buch schon führt, oder „noch keine“ und ähnliche Bücher; passen mehrere Ausgaben, nennt es jede; schreibt nichts; Rückgabe 1, wenn die Seite schon erfasst ist |
 | `fotos.py aufbereiten FOTO… --nach ORDNER` | legt jedes Foto aufrecht, höchstens 2000 Pixel lang und als JPEG in einen Zwischenordner, auch aus HEIC; die Fotos bleiben unverändert |
-| `fotos.py ausschneiden FOTO --rechteck 8 42 94 88 --nach ORDNER/bild-1.jpg` | schneidet ein Bild aus dem Foto, das Rechteck in Prozent der aufrechten Seite: links, oben, rechts, unten; daneben entsteht eine Vorschau mit Rahmen |
+| `fotos.py ausschneiden FOTO --rechteck 8 42 94 88 --nach ORDNER/bild-1.jpg` | schneidet ein Bild aus dem Foto, höchstens 2000 Pixel lang, das Rechteck in Prozent der aufrechten Seite: links, oben, rechts, unten; daneben entsteht eine Vorschau mit Rahmen |
 | `fotos.py uebernehmen --kennung re-010003 --bilder ORDNER/bild-1.jpg` | legt die Ausschnitte unter der Kennung ab und gibt `bilder` für das Frontmatter aus, mit der Kennung einer Quelle deren `cover` |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |

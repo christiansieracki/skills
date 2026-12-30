@@ -42,7 +42,7 @@ class BuchErkennen(BuchTest):
 
     def test_an_der_isbn_auch_mit_anderem_titel(self):
         # Mit und ohne Striche, und als ISBN-10, wie sie in älteren Büchern steht.
-        for isbn in (ISBN, "978-3-16-148410-0", "3-16-148410-X"):
+        for isbn in (ISBN, "978-3-16-148410-0", "978–3–16–148410–0", "3-16-148410-X"):
             with self.subTest(isbn):
                 lauf = self.suche(titel="Currybuch", autor="E. Beispiel", isbn=isbn)
 
@@ -81,6 +81,38 @@ class BuchErkennen(BuchTest):
                 self.assertIn("Quelle: noch keine", lauf.stdout.splitlines())
                 self.assertNotIn(GEFUNDEN, lauf.stdout)
 
+    def test_nennt_ein_buch_das_dasselbe_sein_koennte(self):
+        # Ein Untertitel oder ein abgekürzter Vorname, und dasselbe Buch stünde
+        # zweimal da. Ob es dasselbe ist, sieht nur, wer beide Angaben vergleicht.
+        faelle = [
+            ("Erfundenes Currybuch: 100 Rezepte", AUTOR, True),
+            (TITEL, "E. Beispiel", True),
+            ("Suppen", "Otto Muster", False),
+        ]
+        for titel, autor, aehnlich in faelle:
+            with self.subTest(f"{titel}, {autor}"):
+                lauf = self.suche(titel, autor)
+
+                self.assertEqual(lauf.returncode, 0, lauf.stderr)
+                self.assertIn("Quelle: noch keine", lauf.stdout.splitlines())
+                self.assertEqual(
+                    "Ähnlich: qu-010001 „Erfundenes Currybuch“ von Erna Beispiel, "
+                    "quellen/qu-010001-erfundenes-currybuch.md" in lauf.stdout.splitlines(),
+                    aehnlich, lauf.stdout)
+
+    def test_bei_zwei_ausgaben_entscheidet_der_erfasser(self):
+        # Ohne ISBN passen beide. Seite 112 ist nur aus der ersten erfasst.
+        schreibe(self.wurzel / "quellen" / "qu-010003.md", QUELLE_BUCH
+                 .replace("qu-010001", "qu-010003").replace(ISBN, "9780306406157"))
+
+        lauf = self.suche(seite="112")
+
+        self.assertEqual(lauf.returncode, 0, lauf.stderr)
+        self.assertIn("Quelle: qu-010003, quellen/qu-010003.md", lauf.stdout.splitlines())
+        erste = next(z for z in lauf.stdout.splitlines() if z.startswith(GEFUNDEN))
+        self.assertIn("schon erfasst", erste)
+        self.assertIn("re-010001", erste)
+
 
 class SeiteSchonErfasst(BuchTest):
 
@@ -107,8 +139,7 @@ class SeiteSchonErfasst(BuchTest):
             ("xii", "XII", True),
             ("xii", "xi-xii", True),
             ("xii", "12", False),
-            ('"S. 112"', "112", True),
-            ('"112, 115"', "115", True),
+            ("xi-xiv", "xii", True),
             ('"Einleger A"', "Einleger B", False),
         ]
         for erfasst, gesucht, doppelt in faelle:
@@ -141,6 +172,15 @@ class Ablehnen(BuchTest):
         self.assertEqual(lauf.returncode, 2, lauf.stdout)
         self.assertIn("9783161484101", lauf.stderr)
         self.assertIn("Prüfziffer", lauf.stderr)
+
+    def test_eine_seite_die_sich_nicht_vergleichen_laesst(self):
+        # Sie passte nie zu einer erfassten, und ein Duplikat bliebe unbemerkt.
+        for seite in ("112f", "112/113", "112 und 113", "S. 112", "113-112", "112-13"):
+            with self.subTest(seite):
+                lauf = self.suche(seite=seite)
+
+                self.assertEqual(lauf.returncode, 2, lauf.stdout)
+                self.assertIn("112-113", lauf.stderr)
 
     def test_eine_leere_angabe(self):
         for angabe in ({"titel": " "}, {"autor": "?"}, {"seite": ""}):

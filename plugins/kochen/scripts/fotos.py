@@ -10,9 +10,9 @@ einen Zwischenordner außerhalb der Rezeptsammlung: aufrecht, höchstens 2000
 Pixel lang und als JPEG, auch aus einem HEIC vom iPhone. Die Fotos selbst
 bleiben, wie sie sind.
 
-`ausschneiden` schneidet ein Bild aus dem Foto, in dessen voller Auflösung. Das
-Rechteck sind vier ganze Zahlen in Prozent der aufrechten Seite: links, oben,
-rechts, unten. Neben dem Ausschnitt `bild-1.jpg` entsteht
+`ausschneiden` schneidet ein Bild aus dem Foto, nicht aus der verkleinerten
+Seite; auch der Ausschnitt ist höchstens 2000 Pixel lang. Das Rechteck sind vier
+ganze Zahlen in Prozent der aufrechten Seite: links, oben, rechts, unten. Neben dem Ausschnitt `bild-1.jpg` entsteht
 `bild-1-vorschau.jpg`: die Seite mit rotem Rahmen, daneben der Ausschnitt.
 
 `uebernehmen` legt nach der Freigabe die Ausschnitte unter der Kennung des
@@ -45,9 +45,11 @@ from zwischenordner import (  # noqa: E402
 LANGE_KANTE = 2000
 QUALITAET = 85
 
-# Handys machen Fotos mit 200 Megapixeln. Pillow hielte sie für einen Angriff.
-PIXEL_HOECHSTENS = 200_000_000
+# Handys machen Fotos mit 200 Megapixeln. Pillow warnt ab dieser Größe und öffnet
+# ab dem Doppelten nichts mehr, voreingestellt schon ab 179 Megapixeln.
+PIXEL_WARNGRENZE = 200_000_000
 
+VORSCHAU = "-vorschau"
 VORSCHAU_KANTE = 1200
 RAHMEN = (220, 30, 30)
 
@@ -63,13 +65,13 @@ def _installieren(paket: str) -> str:
     return f"Installieren mit:\n  {python} -m pip install {paket}"
 
 
-def verlange_pillow() -> bool:
-    """Bricht ohne Pillow ab. Sagt, ob es auch HEIC öffnen kann."""
+def richte_pillow_ein() -> bool:
+    """Macht Pillow bereit und bricht ab, wenn es fehlt. Sagt, ob es HEIC öffnen kann."""
     try:
         from PIL import Image, ImageDraw, ImageOps  # noqa: F401  Der Import ist die Prüfung.
     except ImportError:
         raise Abbruch(f"Für Fotos fehlt Pillow. {_installieren('Pillow')}") from None
-    Image.MAX_IMAGE_PIXELS = PIXEL_HOECHSTENS
+    Image.MAX_IMAGE_PIXELS = PIXEL_WARNGRENZE
     try:
         from pillow_heif import register_heif_opener
     except ImportError:
@@ -80,7 +82,7 @@ def verlange_pillow() -> bool:
 
 def lies_foto(foto: Path):
     """Das Foto, aufrecht nach seiner EXIF-Orientierung und in Farben für ein JPEG."""
-    kann_heic = verlange_pillow()
+    kann_heic = richte_pillow_ein()
     from PIL import Image, ImageOps
 
     if not foto.is_file():
@@ -90,11 +92,10 @@ def lies_foto(foto: Path):
                       f"{_installieren('pillow-heif')}")
     try:
         with Image.open(foto) as bild:
-            farbprofil = bild.info.get("icc_profile") if bild.mode in ("RGB", "L") else None
-            aufrecht = ImageOps.exif_transpose(bild)
-            if aufrecht.mode not in ("RGB", "L"):
-                aufrecht = aufrecht.convert("RGB")
-    except (OSError, ValueError, Image.DecompressionBombError):
+            farbprofil = None if bild.mode == "CMYK" else bild.info.get("icc_profile")
+            aufrecht = fuer_jpeg(ImageOps.exif_transpose(bild))
+    # SyntaxError meldet Pillow bei einem PNG mit kaputtem Inhalt.
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         raise Abbruch(f"{foto.name} lässt sich nicht als Bild öffnen.") from None
     # Ohne ihr Farbprofil sähen Fotos vom iPhone blasser aus. Alles andere aus
     # dem EXIF fällt weg, auch der Ort der Aufnahme.
@@ -102,13 +103,48 @@ def lies_foto(foto: Path):
     return aufrecht
 
 
+def fuer_jpeg(bild):
+    """Das Bild in RGB oder Graustufen, die einzigen Farben, die ein JPEG überall zeigt."""
+    from PIL import Image
+
+    if bild.mode in ("RGB", "L"):
+        return bild
+    if bild.mode.startswith("I;16"):
+        # Ein Scan mit 16 Bit. convert() allein machte alles über 255 weiß.
+        return bild.convert("I").point(lambda wert: wert / 256).convert("L")
+    if "A" in bild.getbands() or "transparency" in bild.info:
+        # Durchsichtiges wird weiß wie Papier, sonst würde es schwarz.
+        papier = Image.new("RGBA", bild.size, "white")
+        papier.alpha_composite(bild.convert("RGBA"))
+        bild = papier
+    return bild.convert("RGB")
+
+
+def verkleinert(bild, kante: int):
+    """Eine Kopie, deren lange Kante höchstens `kante` Pixel misst."""
+    kopie = bild.copy()
+    kopie.thumbnail((kante, kante))
+    return kopie
+
+
 def als_jpeg(bild) -> bytes:
-    """Das Bild als JPEG, seine lange Kante höchstens LANGE_KANTE Pixel."""
-    farbprofil = bild.info.get("icc_profile")
-    bild.thumbnail((LANGE_KANTE, LANGE_KANTE))
     puffer = io.BytesIO()
-    bild.save(puffer, "JPEG", quality=QUALITAET, optimize=True, icc_profile=farbprofil)
+    bild.save(puffer, "JPEG", quality=QUALITAET, optimize=True,
+              icc_profile=bild.info.get("icc_profile"))
     return puffer.getvalue()
+
+
+def schreibe_alle(dateien: dict[Path, bytes]) -> None:
+    """Schreibt jede Datei oder keine."""
+    geschrieben = []
+    try:
+        for pfad, inhalt in dateien.items():
+            pfad.write_bytes(inhalt)
+            geschrieben.append(pfad)
+    except OSError:
+        for pfad in geschrieben:
+            pfad.unlink(missing_ok=True)
+        raise
 
 
 # --------------------------------------------------------------------------
@@ -118,13 +154,14 @@ def als_jpeg(bild) -> bytes:
 def bereite_auf(wurzel: Path, fotos: list[Path], nach: Path) -> None:
     marker_zum_schreiben(wurzel)
     verlange_neuen_ordner(wurzel, nach)
-    seiten = [als_jpeg(lies_foto(foto)) for foto in fotos]
+    seiten = {nach / f"seite-{nr}.jpg": als_jpeg(verkleinert(lies_foto(foto), LANGE_KANTE))
+              for nr, foto in enumerate(fotos, start=1)}
 
     nach.mkdir(parents=True, exist_ok=True)
+    schreibe_alle(seiten)
     print(f"Zwischenordner: {nach.resolve()}")
-    for nr, (foto, seite) in enumerate(zip(fotos, seiten), start=1):
-        (nach / f"seite-{nr}.jpg").write_bytes(seite)
-        print(f"  seite-{nr}.jpg  aus {foto.name}")
+    for foto, seite in zip(fotos, seiten):
+        print(f"  {seite.name}  aus {foto.name}")
 
 
 # --------------------------------------------------------------------------
@@ -153,9 +190,8 @@ def baue_vorschau(seite, ausschnitt, rechteck: list[int]):
     """Links die Seite mit rotem Rahmen um das Rechteck, rechts der Ausschnitt."""
     from PIL import Image, ImageDraw
 
-    links, rechts = seite.convert("RGB"), ausschnitt.convert("RGB")
-    for bild in (links, rechts):
-        bild.thumbnail((VORSCHAU_KANTE, VORSCHAU_KANTE))
+    links, rechts = (verkleinert(bild, VORSCHAU_KANTE).convert("RGB")
+                     for bild in (seite, ausschnitt))
     ImageDraw.Draw(links).rectangle(in_pixeln(rechteck, links.size), outline=RAHMEN, width=5)
     abstand = 30
     vorschau = Image.new("RGB", (links.width + abstand + rechts.width,
@@ -169,17 +205,17 @@ def schneide_aus(wurzel: Path, foto: Path, rechteck: list[int], nach: Path) -> N
     pruefe_rechteck(rechteck)
     if nach.suffix != ".jpg":
         raise Abbruch(f"Ein Ausschnitt wird ein JPEG, {nach.name} muss auf .jpg enden.")
-    if nach.resolve() == foto.resolve():
-        raise Abbruch(f"{nach.name} ist das Foto selbst, der Ausschnitt braucht einen eigenen Namen.")
+    neben = nach.with_name(f"{nach.stem}{VORSCHAU}.jpg")
+    if foto.resolve() in (nach.resolve(), neben.resolve()):
+        raise Abbruch(f"{foto.name} ist das Foto selbst, der Ausschnitt braucht einen eigenen Namen.")
     verlange_ausserhalb(wurzel, nach)
     seite = lies_foto(foto)
-    ausschnitt = seite.crop(in_pixeln(rechteck, seite.size))
-    vorschau = als_jpeg(baue_vorschau(seite, ausschnitt, rechteck))
-    jpeg = als_jpeg(ausschnitt)
-
-    neben = nach.with_name(f"{nach.stem}-vorschau.jpg")
-    nach.write_bytes(jpeg)
-    neben.write_bytes(vorschau)
+    links, oben, rechts, unten = in_pixeln(rechteck, seite.size)
+    if links == rechts or oben == unten:
+        raise Abbruch(f"Das Rechteck ist auf {foto.name} keinen Pixel groß.")
+    ausschnitt = verkleinert(seite.crop((links, oben, rechts, unten)), LANGE_KANTE)
+    schreibe_alle({nach: als_jpeg(ausschnitt),
+                   neben: als_jpeg(baue_vorschau(seite, ausschnitt, rechteck))})
     print(f"Ausschnitt: {nach}, {ausschnitt.width} × {ausschnitt.height} Pixel")
     print(f"Vorschau: {neben}")
 
@@ -200,6 +236,8 @@ def uebernimm(wurzel: Path, kennung: str, bilder: list[Path]) -> None:
     for bild in bilder:
         if not bild.is_file():
             raise Abbruch(f"Das Bild {bild} gibt es nicht.")
+        if bild.stem.endswith(VORSCHAU):
+            raise Abbruch(f"{bild.name} ist die Vorschau, nicht der Ausschnitt.")
         # Ein Ausschnitt trägt kein EXIF. Ein Foto vom Handy trüge darin den Ort
         # der Aufnahme in die App.
         if bild.suffix != ".jpg" or b"Exif\0\0" in bild.read_bytes()[:65536]:

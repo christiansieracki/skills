@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 # Die Formatversion, die dieses Plugin lesen und schreiben kann. Trägt die
@@ -427,6 +428,17 @@ def lies_frontmatter(text: str) -> tuple[dict, str]:
     if i < len(kopf):
         raise FrontmatterFehler(kopf[i][0], "Unerwartet eingerückt oder eine Liste ohne Feld.")
     return daten, "\n".join(zeilen[ende + 1:])
+
+
+def rohe_dateien(wurzel: Path, ordner: str) -> Iterator[tuple[str, str]]:
+    """Pfad ab der Wurzel und roher Text jeder .md-Datei unter `ordner`."""
+    for pfad in sorted((wurzel / ordner).glob("*.md")):
+        yield pfad.relative_to(wurzel).as_posix(), pfad.read_text(encoding="utf-8", errors="replace")
+
+
+def rezept_in_worten(datei: str, text: str) -> str:
+    """Ein vorhandenes Rezept, wie eine Meldung es nennt."""
+    return f"{feld_im_text(text, 'kennung')} „{feld_im_text(text, 'titel')}“, {datei}"
 
 
 def feld_im_text(text: str, feld: str) -> str:

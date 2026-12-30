@@ -54,6 +54,8 @@ FAELLE_REZEPT = [
     ("sicherung gibt es nicht", WEB, REZEPT_WEBSEITE,
      "sicherung: sicherungen/re-010002.html", "sicherung: sicherungen/weg.html",
      f"{WEB}: sicherung:"),
+    ("seite nicht vergleichbar", BUCH, REZEPT_BUCH, "seite: 112", "seite: 112 f.",
+     f"{BUCH}: seite:"),
     ("seite bei der Webseite", WEB, REZEPT_WEBSEITE, "portionen: 2", "seite: 3\nportionen: 2",
      f"{WEB}: seite:"),
     ("seite bei eigen", EIGEN, REZEPT_EIGEN, "quelle: eigen", "quelle: eigen\nseite: 3",
