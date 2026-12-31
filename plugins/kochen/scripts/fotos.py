@@ -15,6 +15,10 @@ Seite; auch der Ausschnitt ist höchstens 2000 Pixel lang. Das Rechteck sind vie
 ganze Zahlen in Prozent der aufrechten Seite: links, oben, rechts, unten. Neben dem Ausschnitt `bild-1.jpg` entsteht
 `bild-1-vorschau.jpg`: die Seite mit rotem Rahmen, daneben der Ausschnitt.
 
+Liegt eine Seite danach noch quer, weil das Handy flach über dem Buch lag,
+bekommen `aufbereiten` und `ausschneiden` mit `--drehen`, um wie viel Grad sie im
+Uhrzeigersinn gedreht wird: 90, 180 oder 270.
+
 `uebernehmen` legt nach der Freigabe die Ausschnitte unter der Kennung des
 Rezepts in die Rezeptsammlung und gibt das Feld `bilder` für sein Frontmatter
 aus. Mit der Kennung einer Quelle legt es deren Cover ab und gibt `cover` aus.
@@ -49,6 +53,8 @@ QUALITAET = 85
 # ab dem Doppelten nichts mehr, voreingestellt schon ab 179 Megapixeln.
 PIXEL_WARNGRENZE = 200_000_000
 
+DREHUNGEN = (0, 90, 180, 270)
+
 VORSCHAU = "-vorschau"
 VORSCHAU_KANTE = 1200
 RAHMEN = (220, 30, 30)
@@ -80,8 +86,12 @@ def richte_pillow_ein() -> bool:
     return True
 
 
-def lies_foto(foto: Path):
-    """Das Foto, aufrecht nach seiner EXIF-Orientierung und in Farben für ein JPEG."""
+def lies_foto(foto: Path, drehen: int = 0):
+    """Das Foto, aufrecht und in Farben für ein JPEG.
+
+    Aufrecht steht es nach seiner EXIF-Orientierung. Stimmt die nicht, dreht
+    `drehen` es danach noch um so viele Grad im Uhrzeigersinn.
+    """
     kann_heic = richte_pillow_ein()
     from PIL import Image, ImageOps
 
@@ -94,6 +104,9 @@ def lies_foto(foto: Path):
         with Image.open(foto) as bild:
             farbprofil = None if bild.mode == "CMYK" else bild.info.get("icc_profile")
             aufrecht = fuer_jpeg(ImageOps.exif_transpose(bild))
+            if drehen:
+                # Pillow dreht gegen den Uhrzeigersinn.
+                aufrecht = aufrecht.rotate(-drehen, expand=True)
     # SyntaxError meldet Pillow bei einem PNG mit kaputtem Inhalt.
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         raise Abbruch(f"{foto.name} lässt sich nicht als Bild öffnen.") from None
@@ -151,11 +164,15 @@ def schreibe_alle(dateien: dict[Path, bytes]) -> None:
 # aufbereiten
 # --------------------------------------------------------------------------
 
-def bereite_auf(wurzel: Path, fotos: list[Path], nach: Path) -> None:
+def bereite_auf(wurzel: Path, fotos: list[Path], drehen: list[int], nach: Path) -> None:
     marker_zum_schreiben(wurzel)
     verlange_neuen_ordner(wurzel, nach)
-    seiten = {nach / f"seite-{nr}.jpg": als_jpeg(verkleinert(lies_foto(foto), LANGE_KANTE))
-              for nr, foto in enumerate(fotos, start=1)}
+    drehen = drehen or [0] * len(fotos)
+    if len(drehen) != len(fotos):
+        raise Abbruch(f"--drehen braucht je Foto eine Zahl, es sind {len(fotos)} Fotos und "
+                      f"{len(drehen)} Zahlen. 0 lässt ein Foto, wie es ist.")
+    seiten = {nach / f"seite-{nr}.jpg": als_jpeg(verkleinert(lies_foto(foto, grad), LANGE_KANTE))
+              for nr, (foto, grad) in enumerate(zip(fotos, drehen), start=1)}
 
     nach.mkdir(parents=True, exist_ok=True)
     schreibe_alle(seiten)
@@ -201,7 +218,7 @@ def baue_vorschau(seite, ausschnitt, rechteck: list[int]):
     return vorschau
 
 
-def schneide_aus(wurzel: Path, foto: Path, rechteck: list[int], nach: Path) -> None:
+def schneide_aus(wurzel: Path, foto: Path, rechteck: list[int], drehen: int, nach: Path) -> None:
     pruefe_rechteck(rechteck)
     if nach.suffix != ".jpg":
         raise Abbruch(f"Ein Ausschnitt wird ein JPEG, {nach.name} muss auf .jpg enden.")
@@ -209,7 +226,7 @@ def schneide_aus(wurzel: Path, foto: Path, rechteck: list[int], nach: Path) -> N
     if foto.resolve() in (nach.resolve(), neben.resolve()):
         raise Abbruch(f"{foto.name} ist das Foto selbst, der Ausschnitt braucht einen eigenen Namen.")
     verlange_ausserhalb(wurzel, nach)
-    seite = lies_foto(foto)
+    seite = lies_foto(foto, drehen)
     links, oben, rechts, unten = in_pixeln(rechteck, seite.size)
     if links == rechts or oben == unten:
         raise Abbruch(f"Das Rechteck ist auf {foto.name} keinen Pixel groß.")
@@ -269,11 +286,15 @@ def main() -> int:
     b.add_argument("fotos", type=Path, nargs="+", help="die Fotos, in der Reihenfolge der Seiten")
     b.add_argument("--nach", required=True, type=Path,
                    help="Zwischenordner außerhalb der Rezeptsammlung, neu oder leer")
+    b.add_argument("--drehen", type=int, nargs="+", choices=DREHUNGEN, default=[],
+                   help="je Foto, um wie viel Grad im Uhrzeigersinn, wenn eine Seite noch quer liegt")
     s = befehle.add_parser("ausschneiden", help="ein Bild aus einem Foto schneiden")
     s.add_argument("foto", type=Path, help="das Foto, nicht die aufbereitete Seite")
     s.add_argument("--rechteck", required=True, type=int, nargs=4,
                    metavar=("LINKS", "OBEN", "RECHTS", "UNTEN"),
                    help="in Prozent der aufrechten Seite, ganze Zahlen von 0 bis 100")
+    s.add_argument("--drehen", type=int, choices=DREHUNGEN, default=0,
+                   help="dieselbe Zahl wie beim Aufbereiten dieses Fotos")
     s.add_argument("--nach", required=True, type=Path,
                    help="wohin der Ausschnitt kommt, etwa ORDNER/bild-1.jpg")
     u = befehle.add_parser("uebernehmen", help="Ausschnitte in die Rezeptsammlung legen")
@@ -288,9 +309,9 @@ def main() -> int:
     try:
         wurzel = finde_sammlung(a.wurzel)
         if a.befehl == "aufbereiten":
-            bereite_auf(wurzel, a.fotos, a.nach)
+            bereite_auf(wurzel, a.fotos, a.drehen, a.nach)
         elif a.befehl == "ausschneiden":
-            schneide_aus(wurzel, a.foto, a.rechteck, a.nach)
+            schneide_aus(wurzel, a.foto, a.rechteck, a.drehen, a.nach)
         else:
             uebernimm(wurzel, a.kennung, a.bilder)
     except (Abbruch, OSError) as grund:

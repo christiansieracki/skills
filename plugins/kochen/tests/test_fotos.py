@@ -73,9 +73,19 @@ class FotosTest(unittest.TestCase):
         self.handy = leerer_ordner(self)
         self.zwischen = leerer_ordner(self) / "buch"
 
-    def bereite_auf(self, *fotos: Path, ohne: Path | None = None):
+    def bereite_auf(self, *fotos: Path, drehen: tuple[int, ...] = (), ohne: Path | None = None):
         return fuehre_aus("fotos.py", "aufbereiten", *fotos, "--nach", self.zwischen,
+                          *(["--drehen", *map(str, drehen)] if drehen else []),
                           "--wurzel", self.wurzel, ohne=ohne)
+
+    def lege_quer_ohne_vermerk(self, name: str = "quer.jpg") -> Path:
+        """Wer das Handy flach über das Buch hält, bekommt manchmal eine Seite, die
+        quer liegt, ohne dass das EXIF es sagt. Diese hier steht nach 270 Grad auf."""
+        foto = lege_foto_an(self.handy / name, 600, 800)
+        with Image.open(foto) as aufrecht:
+            quer = aufrecht.transpose(Image.Transpose.ROTATE_270)
+        quer.save(foto)
+        return foto
 
     def pruefe_abbruch(self, lauf, meldung: str):
         self.assertEqual(lauf.returncode, 2, lauf.stdout + lauf.stderr)
@@ -172,6 +182,26 @@ class Aufbereiten(FotosTest):
         self.pruefe_abbruch(lauf, "Plugin aktualisieren")
 
     @BRAUCHT_PILLOW
+    def test_dreht_je_foto_im_uhrzeigersinn(self):
+        gerade = lege_foto_an(self.handy / "gerade.jpg", 600, 800)
+
+        lauf = self.bereite_auf(self.lege_quer_ohne_vermerk(), gerade, drehen=(270, 0))
+
+        self.assertEqual(lauf.returncode, 0, lauf.stderr)
+        for name in ("seite-1.jpg", "seite-2.jpg"):
+            with Image.open(self.zwischen / name) as seite:
+                self.assertEqual(seite.size, (600, 800))
+                self.assertTrue(ist_gruen(seite.getpixel((150, 600))), name)
+
+    @BRAUCHT_PILLOW
+    def test_zu_jedem_foto_gehoert_eine_drehung(self):
+        foto = lege_foto_an(self.handy / "IMG_1.jpg", 600, 800)
+
+        self.pruefe_abbruch(self.bereite_auf(foto, foto, drehen=(270,)), "--drehen")
+
+        self.assertFalse(self.zwischen.exists())
+
+    @BRAUCHT_PILLOW
     def test_die_farben_vom_iphone_bleiben(self):
         # Ein iPhone speichert in einem größeren Farbraum und legt sein Profil bei.
         profil = b"ein erfundenes Farbprofil"
@@ -211,8 +241,9 @@ class Ausschneiden(FotosTest):
         self.zwischen.mkdir()
         self.ziel = self.zwischen / "bild-1.jpg"
 
-    def schneide(self, foto: Path, *rechteck: int, nach: Path | None = None):
+    def schneide(self, foto: Path, *rechteck: int, drehen: int = 0, nach: Path | None = None):
         return fuehre_aus("fotos.py", "ausschneiden", foto, "--rechteck", *map(str, rechteck),
+                          *(["--drehen", str(drehen)] if drehen else []),
                           "--nach", nach or self.ziel, "--wurzel", self.wurzel)
 
     @BRAUCHT_PILLOW
@@ -231,6 +262,16 @@ class Ausschneiden(FotosTest):
                     for ecke in ((8, 8), (441, 8), (8, 591), (441, 591)):
                         self.assertTrue(ist_gruen(bild.getpixel(ecke)), ecke)
                 self.assertEqual(foto.read_bytes(), vorher)
+
+    @BRAUCHT_PILLOW
+    def test_das_rechteck_meint_die_gedrehte_seite(self):
+        lauf = self.schneide(self.lege_quer_ohne_vermerk(), *GERICHT, drehen=270)
+
+        self.assertEqual(lauf.returncode, 0, lauf.stderr)
+        with Image.open(self.ziel) as bild:
+            self.assertEqual(bild.size, (180, 240))
+            for ecke in ((8, 8), (171, 8), (8, 231), (171, 231)):
+                self.assertTrue(ist_gruen(bild.getpixel(ecke)), ecke)
 
     @BRAUCHT_PILLOW
     def test_schneidet_aus_dem_foto_in_voller_aufloesung(self):

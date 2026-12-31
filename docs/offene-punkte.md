@@ -114,16 +114,6 @@ Ziel: Koch-Welle zum Lesen in der App, mit dem Hochladen (#107).
 
 ## Bewusst nicht gebaut
 
-### Koch-Plugin: Ein Foto, das falsch herum liegt
-
-Aus #89. `fotos.py` dreht nach dem EXIF. Wer das Handy flach über das Buch hält,
-bekommt manchmal eine falsche Orientierung, und die Seite liegt quer. Lesen kann
-Claude sie meist trotzdem, der Ausschnitt läge aber auch quer. Abhilfe wäre ein
-Schalter zum Drehen.
-
-Ziel: bewusst nicht. Auslöser: Ein Foto kommt quer an und lässt sich nicht
-einfach auf dem Handy drehen.
-
 ### Koch-Plugin: Webseiten, die den Abruf sperren
 
 Aus #88. Manche Rezeptseiten antworten einem Skript mit 403, beim Versuch am
