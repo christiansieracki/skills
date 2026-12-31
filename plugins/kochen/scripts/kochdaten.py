@@ -456,14 +456,33 @@ def lies_frontmatter(text: str) -> tuple[dict, str]:
 PRUEFSUMME = re.compile(r"[0-9a-f]{16}")
 
 
-def pruefsumme(rumpf: str) -> str:
-    """Woran zu erkennen ist, ob ein Rezepttext noch so dasteht wie freigegeben.
+def rezepttext(rumpf: str) -> str:
+    """Der Rezepttext, wie die Prüfsumme und die App ihn sehen.
 
     Zeilenenden und Leerraum am Anfang und Ende zählen nicht: Die ändert schon
     ein Editor beim Speichern, ohne dass jemand den Text anfasst.
     """
-    text = rumpf.replace("\r\n", "\n").replace("\r", "\n").strip()
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    return rumpf.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def pruefsumme(rumpf: str) -> str:
+    """Woran zu erkennen ist, ob ein Rezepttext noch so dasteht wie freigegeben."""
+    return hashlib.sha256(rezepttext(rumpf).encode("utf-8")).hexdigest()[:16]
+
+
+def endung(inhalt: bytes) -> str | None:
+    """Die Dateiendung nach dem Inhalt; was der Server behauptet, stimmt nicht immer."""
+    if inhalt.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if inhalt.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if inhalt.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if inhalt[:4] == b"RIFF" and inhalt[8:12] == b"WEBP":
+        return "webp"
+    if inhalt[4:12] in (b"ftypavif", b"ftypavis"):
+        return "avif"
+    return None
 
 
 def rohe_dateien(wurzel: Path, ordner: str) -> Iterator[tuple[str, str]]:

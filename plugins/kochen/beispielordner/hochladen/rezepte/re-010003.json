@@ -1,0 +1,67 @@
+{
+  "formatversion": 1,
+  "bilder": [
+    "bilder/re-010003-1.jpg"
+  ],
+  "grundrezepte": [],
+  "kennung": "re-010003",
+  "titel": "Coconut Rice with Onions",
+  "sprache": "en",
+  "quelle": "qu-010002",
+  "adresse": "https://rezepte.example.com/coconut-rice-with-onions",
+  "portionen": 2,
+  "erfasser": "01",
+  "erfasst": "2026-12-21",
+  "kueche": [
+    {
+      "de": "Thailändisch",
+      "en": "Thai"
+    }
+  ],
+  "gerichtart": [
+    "beilage"
+  ],
+  "hauptzutaten": [
+    {
+      "de": "Reis",
+      "en": "rice"
+    }
+  ],
+  "aufwand": "leicht",
+  "zeit_gesamt": 30,
+  "schlagworte": {
+    "de": [
+      "Reis",
+      "vegan"
+    ],
+    "en": [
+      "rice",
+      "vegan"
+    ]
+  },
+  "zutaten": [
+    {
+      "de": "Reis",
+      "en": "rice",
+      "menge": 185,
+      "einheit": "g"
+    },
+    {
+      "de": "Kokosmilch",
+      "en": "coconut milk",
+      "menge": 240,
+      "einheit": "ml"
+    },
+    {
+      "de": "Zwiebel",
+      "en": "onion",
+      "menge": 85,
+      "einheit": "g"
+    },
+    {
+      "de": "Salz",
+      "en": "salt"
+    }
+  ],
+  "rezepttext": "# Coconut Rice with Onions\n\nServes 2\n\n- 1 cup jasmine rice\n- 1 cup coconut milk\n- 3 oz chopped onion\n- salt to taste\n\nRinse the rice until the water runs clear. Simmer it with the coconut milk,\nthe onion and half a cup of water for 15 minutes, covered. Let it stand for\n10 minutes, then season with salt."
+}

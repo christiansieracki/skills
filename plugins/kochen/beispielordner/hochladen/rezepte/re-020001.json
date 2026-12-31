@@ -1,0 +1,75 @@
+{
+  "formatversion": 1,
+  "bilder": [],
+  "grundrezepte": [],
+  "kennung": "re-020001",
+  "titel": "Fluffy Breakfast Pancakes",
+  "sprache": "en",
+  "quelle": "qu-020001",
+  "seite": "7",
+  "portionen": 4,
+  "erfasser": "02",
+  "erfasst": "2026-12-22",
+  "kueche": [
+    {
+      "de": "Amerikanisch",
+      "en": "American"
+    }
+  ],
+  "gerichtart": [
+    "fruehstueck",
+    "dessert"
+  ],
+  "hauptzutaten": [
+    {
+      "de": "Mehl",
+      "en": "flour"
+    }
+  ],
+  "aufwand": "leicht",
+  "zeit_aktiv": 25,
+  "zeit_gesamt": 25,
+  "schlagworte": {
+    "de": [
+      "Pfannkuchen",
+      "süß",
+      "vegetarisch"
+    ],
+    "en": [
+      "pancakes",
+      "sweet",
+      "vegetarian"
+    ]
+  },
+  "zutaten": [
+    {
+      "de": "Mehl",
+      "en": "flour",
+      "menge": 240,
+      "einheit": "g"
+    },
+    {
+      "de": "Milch",
+      "en": "milk",
+      "menge": 360,
+      "einheit": "ml"
+    },
+    {
+      "de": "Ei",
+      "en": "egg",
+      "menge": 2,
+      "einheit": "stueck"
+    },
+    {
+      "de": "Backpulver",
+      "en": "baking powder",
+      "menge": 8,
+      "einheit": "g"
+    },
+    {
+      "de": "Öl",
+      "en": "oil"
+    }
+  ],
+  "rezepttext": "# Fluffy Breakfast Pancakes\n\nMakes 4 servings\n\n- 2 cups all-purpose flour\n- 1 1/2 cups milk\n- 2 eggs\n- 2 teaspoons baking powder\n- oil for the pan\n\nWhisk everything until just combined. Fry small pancakes in a little oil over\nmedium heat until bubbles form, then flip and cook for one more minute."
+}

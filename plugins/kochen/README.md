@@ -40,7 +40,9 @@ python -m pip install Pillow pillow-heif
 | `scripts/fotos.py` | Macht Fotos von Buchseiten lesbar, schneidet Bilder und Cover aus und legt sie ab |
 | `scripts/grundrezept.py` | Findet das Grundrezept, auf das ein Rezepttext verweist, oder nennt es als Kandidaten |
 | `scripts/rezepttext.py` | Hält den freigegebenen Rezepttext mit einer Prüfsumme fest |
+| `scripts/hochladen.py` | Bringt Rezepte, Quellen und Bilder in die Form, in der sie in die App hochgeladen werden; das Hochladen selbst folgt |
 | `scripts/pruefen.py` | Prüft eine Rezeptsammlung gegen das Datenmodell |
+| `beispielordner/` | Eine erfundene Rezeptsammlung und was daraus hochgeladen wird, die gemeinsame Testgrundlage für Plugin und App |
 
 Die Entscheidungen stehen im Repo unter `docs/adr/kochen/`.
 
@@ -54,3 +56,4 @@ Die Tests bauen sich eine künstliche Rezeptsammlung im Temp-Verzeichnis und
 rufen die Skripte über die Kommandozeile auf. Webseiten liefert dabei ein
 kleiner Server auf dem eigenen Rechner, ein Netz braucht es nicht. Fotos entstehen
 beim Lauf; ohne Pillow oder pillow-heif werden diese Tests übersprungen.
+`test_beispielordner.py` hält den `beispielordner/` gültig.

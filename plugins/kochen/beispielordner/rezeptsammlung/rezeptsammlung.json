@@ -1,0 +1,14 @@
+{
+  "formatversion": 1,
+  "name": "Erfundene Rezeptsammlung",
+  "erfasser": [
+    {
+      "name": "Erna Beispiel",
+      "nummer": "01"
+    },
+    {
+      "name": "Paul Beispiel",
+      "nummer": "02"
+    }
+  ]
+}

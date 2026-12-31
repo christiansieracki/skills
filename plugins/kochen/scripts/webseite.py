@@ -40,7 +40,7 @@ from adressen import (  # noqa: E402
     ADRESSE, als_uri, eigene_adresse, vergleichbar, webseite_von,
 )
 from kochdaten import (  # noqa: E402
-    REZEPT_PREFIX, Abbruch, SchonErfasst, feld_im_text, finde_sammlung,
+    REZEPT_PREFIX, Abbruch, SchonErfasst, endung, feld_im_text, finde_sammlung,
     konsole_vorbereiten, rezept_in_worten, rohe_dateien, zerlege_kennung,
 )
 from pruefen import marker_zum_schreiben, verlange_erfasser  # noqa: E402
@@ -230,21 +230,6 @@ def bilder_der_seite(seite: Seite, rezepte: list[Rezeptdaten], adresse: str) -> 
         erstes = ergebnis.setdefault(ziel, Bild(ziel, bild.fundstelle, bild.text))
         erstes.text = erstes.text or bild.text
     return list(ergebnis.values())
-
-
-def endung(inhalt: bytes) -> str | None:
-    """Die Dateiendung nach dem Inhalt; was der Server behauptet, stimmt nicht immer."""
-    if inhalt.startswith(b"\xff\xd8\xff"):
-        return "jpg"
-    if inhalt.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "png"
-    if inhalt.startswith((b"GIF87a", b"GIF89a")):
-        return "gif"
-    if inhalt[:4] == b"RIFF" and inhalt[8:12] == b"WEBP":
-        return "webp"
-    if inhalt[4:12] in (b"ftypavif", b"ftypavis"):
-        return "avif"
-    return None
 
 
 @dataclass

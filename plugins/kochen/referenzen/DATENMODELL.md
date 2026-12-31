@@ -9,7 +9,8 @@ stehen im Glossar, `glossary.md` daneben.
 
 Die **Rezeptsammlung** ist ein Ordner auf dem Rechner des Erfassers und dort
 maßgeblich. Die App zeigt eine Kopie, die das Plugin hochlädt: Rezepte mit
-Erschließung, Quellen und Bilder. `sicherungen/` lädt es nicht hoch.
+Erschließung, Quellen und Bilder. `sicherungen/` lädt es nicht hoch. In welcher
+Form, steht unter „Was hochgeladen wird“.
 
 Was ein **Haushalt** erzeugt, liegt nur in der Datenbank der App: Personen,
 Mahlzeiten, Grundvorrat, Speiseplan, Einkaufsliste und Kochprotokoll, ebenso
@@ -334,6 +335,47 @@ Weiterleitungen.
 `_ga`, `_gl`, `dclid`, `fbclid`, `gbraid`, `gclid`, `igsh`, `igshid`, `mc_cid`,
 `mc_eid`, `msclkid`, `srsltid`, `wbraid` und `yclid`.
 
+## Was hochgeladen wird
+
+Je Rezept, je Quelle und je Bild ein eigener **Eintrag**, ein JSON-Objekt in
+UTF-8. So lässt sich ein einzelnes Rezept ersetzen, ohne den Rest noch einmal zu
+schicken. Ein Beispiel für alle drei liegt in `beispielordner/hochladen/`, von
+`hochladen.py` aus der Rezeptsammlung daneben erzeugt.
+
+Jeder Eintrag trägt `formatversion`, die Zahl aus „Markerdatei und
+Formatversion“. Daran erkennt der Serverteil einen Eintrag, dessen Form er nicht
+kennt. Die Markerdatei mit den Namen der Erfasser, `sicherungen/` und Bilder,
+die kein Rezept und keine Quelle nennt, werden nicht hochgeladen. Hat die
+Rezeptsammlung einen Verstoß, erzeugt `hochladen.py` keinen Eintrag.
+
+**Rezept:** jedes Feld aus dem Frontmatter unter demselben Namen und mit demselben
+Wert, bis auf diese Unterschiede:
+
+| Feld | Im Eintrag |
+|---|---|
+| `sicherung`, `pruefsumme` | fehlen, sie betreffen nur den Ordner auf dem Rechner |
+| `seite` | immer Text, auch `"112"` |
+| `bilder`, `grundrezepte` | immer eine Liste, notfalls leer |
+| `rezepttext` | kommt dazu: der Rezepttext in Markdown, mit `\n` als Zeilenende und ohne Leerraum am Anfang und Ende |
+
+**Quelle:** jedes Feld aus dem Frontmatter unter demselben Namen und mit demselben
+Wert. Die Notiz darunter bleibt im Ordner.
+
+In beiden fehlt ein Feld ohne Wert ganz, `null` kommt nicht vor. Ein Datum ist
+Text: `"2026-12-20"`.
+
+**Bild:** jedes Bild, das ein Rezept unter `bilder` oder eine Quelle unter `cover`
+nennt, einmal.
+
+| Feld | Inhalt |
+|---|---|
+| `pfad` | der Pfad, unter dem Rezept und Quelle es nennen: `bilder/re-010001-1.jpg` |
+| `typ` | `image/jpeg`, `image/png`, `image/gif`, `image/webp` oder `image/avif`, nach dem Inhalt der Datei |
+| `daten` | der Inhalt der Datei als Base64, ohne Zeilenumbrüche |
+
+Die Bilddatei ist höchstens 1,49 MB groß, also 1.490.000 Bytes, denn als Text
+wächst sie um ein Drittel (ADR 0004).
+
 ## Skripte
 
 Python mit Standardbibliothek, aufgerufen mit dem Python des Rechners. Nur
@@ -357,5 +399,6 @@ aufwärts.
 | `fotos.py uebernehmen --kennung re-010003 --bilder ORDNER/bild-1.jpg` | legt die Ausschnitte unter der Kennung ab und gibt `bilder` für das Frontmatter aus, mit der Kennung einer Quelle deren `cover` |
 | `grundrezept.py suchen --titel "Garam Masala" --quelle qu-010001 --seite 12` | nennt das Rezept, auf das ein Verweis im Rezepttext zeigt, oder den Kandidaten, der noch zu importieren ist; statt Quelle und Seite auch `--adresse` oder `--quelle eigen`; schreibt nichts |
 | `rezepttext.py festhalten rezepte/re-010001-….md` | trägt die `pruefsumme` des Rezepttexts ein; passt eine vorhandene nicht mehr, lehnt es ab |
+| `hochladen.py schreiben --nach ORDNER` | schreibt jeden Eintrag, der in die App gehört, als JSON-Datei in einen neuen Ordner außerhalb der Rezeptsammlung; schickt nichts in die App; bei einem Verstoß oder einem zu großen Bild schreibt es nichts |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |
