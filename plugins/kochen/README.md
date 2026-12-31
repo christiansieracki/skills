@@ -7,7 +7,8 @@ kaufen mit einer App, die eine Kopie derselben Sammlung zeigt.
 
 Bisher kann das Plugin eine Rezeptsammlung anlegen und prüfen, Erfasser
 eintragen, Rezepte von Webseiten und aus Fotos von Kochbuchseiten importieren und
-eigene Rezepte aus Stichpunkten oder einem Diktat aufnehmen. Der Speiseplan und
+eigene Rezepte aus Stichpunkten oder einem Diktat aufnehmen. Verweise auf
+Grundrezepte verknüpft es, und die Erschließung lässt sich später korrigieren. Der Speiseplan und
 das Hochladen in die App folgen.
 
 ## Einrichten
@@ -28,7 +29,7 @@ python -m pip install Pillow pillow-heif
 
 | Pfad | Inhalt |
 |---|---|
-| `skills/kochen-rezeptimport/` | Nimmt ein Rezept von einer Webseite, aus Fotos von Buchseiten oder ein eigenes auf, stellt die Erschließung daneben und legt es nach der Freigabe an |
+| `skills/kochen-rezeptimport/` | Nimmt ein Rezept von einer Webseite, aus Fotos von Buchseiten oder ein eigenes auf, stellt die Erschließung daneben und legt es nach der Freigabe an; korrigiert die Erschließung vorhandener Rezepte |
 | `referenzen/glossary.md` | Die Fachsprache: Rezept, Rezeptsammlung, Erfasser, Erschließung, Haushalt, … |
 | `referenzen/DATENMODELL.md` | Maßgeblich für die Rezeptsammlung: Ordner, Markerdatei, Rezept, Quelle, Kennung |
 | `scripts/anlegen.py` | Legt eine Rezeptsammlung mit Markerdatei und Startstruktur an |
@@ -37,6 +38,8 @@ python -m pip install Pillow pillow-heif
 | `scripts/webseite.py` | Holt eine Rezeptseite mit Text, strukturierten Rezeptdaten und Bildern, erkennt eine schon erfasste Adresse und legt Sicherungskopie und Bilder ab |
 | `scripts/quelle.py` | Erkennt ein schon geführtes Buch an ISBN oder Titel und Autor und ein Rezept, das von derselben Seite schon erfasst ist |
 | `scripts/fotos.py` | Macht Fotos von Buchseiten lesbar, schneidet Bilder und Cover aus und legt sie ab |
+| `scripts/grundrezept.py` | Findet das Grundrezept, auf das ein Rezepttext verweist, oder nennt es als Kandidaten |
+| `scripts/rezepttext.py` | Hält den freigegebenen Rezepttext mit einer Prüfsumme fest |
 | `scripts/pruefen.py` | Prüft eine Rezeptsammlung gegen das Datenmodell |
 
 Die Entscheidungen stehen im Repo unter `docs/adr/kochen/`.

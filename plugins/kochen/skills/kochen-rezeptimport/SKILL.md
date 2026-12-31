@@ -1,6 +1,6 @@
 ---
 name: kochen-rezeptimport
-description: Legt ein Rezept in der Rezeptsammlung an, von einer Webseite, aus Fotos von Kochbuchseiten oder ein eigenes aus Stichpunkten oder einem Diktat, mit Quelle, Kennung, zweisprachiger Erschließung und normalisierter Zutatenliste, und trägt neue Erfasser ein. Use when the user gives the URL of a recipe to import, photographs or screenshots cookbook pages, dictates or jots down a recipe from memory, wants to add or save a recipe to the Rezeptsammlung, or wants to register a new Erfasser.
+description: Legt ein Rezept in der Rezeptsammlung an, von einer Webseite, aus Fotos von Kochbuchseiten oder ein eigenes aus Stichpunkten oder einem Diktat, mit Quelle, Kennung, zweisprachiger Erschließung und normalisierter Zutatenliste, verknüpft Grundrezepte, korrigiert die Erschließung vorhandener Rezepte und trägt neue Erfasser ein. Use when the user gives the URL of a recipe to import, photographs or screenshots cookbook pages, dictates or jots down a recipe from memory, wants to add or save a recipe to the Rezeptsammlung, wants to correct times, ingredients, tags or other details of a recipe already in it, or wants to register a new Erfasser.
 ---
 
 # Rezeptimport
@@ -9,6 +9,10 @@ Ein Erfasser nennt die Adresse eines Rezepts, fotografiert es im Kochbuch oder
 sagt eines an, daraus wird eine Datei unter `rezepte/`, die `pruefen.py` besteht.
 Geschrieben wird erst nach der Freigabe, denn der **Rezepttext** ändert sich
 danach nie mehr.
+
+**Will der Erfasser ein vorhandenes Rezept korrigieren,** mach Schritt 1 und lies
+dann [korrektur.md](korrektur.md) neben dieser Datei; sie ersetzt die Schritte 2
+bis 5.
 
 Kommt der Erfasser mit einem PDF, sag ihm, dass dieser Import noch fehlt. Als
 eigenes Rezept angelegt verlöre es seine Quelle.
@@ -87,6 +91,31 @@ und du fragst danach.
 **Die Zeiten** nimmst du, wie die Quelle sie nennt, sonst rechnest du sie aus den
 Schritten zusammen.
 
+**Verweise auf Grundrezepte.** Such im Rezepttext jede Stelle, die für eine Zutat
+oder einen Schritt auf ein anderes Rezept zeigt: „Garam Masala, siehe Seite 12“,
+„1 batch pizza dough (see recipe)“, „mein Pizzateig“. Je Verweis ein Aufruf:
+
+```
+<python> "${CLAUDE_PLUGIN_ROOT}/scripts/grundrezept.py" suchen --titel "<titel>" --quelle <kennung> --seite <seite> --wurzel "<wurzel>"
+```
+
+`--quelle` ist die Quelle, in der das Grundrezept steht, meist die dieses Rezepts,
+bei einem eigenen Grundrezept `eigen`. Nennt der Verweis keine Seite, fällt
+`--seite` weg. Auf einer Webseite steht statt beidem `--adresse "<adresse>"`,
+das ganze Ziel des Links aus `<zwischen>/seite.html`; ohne Link bleibt es bei
+`--quelle`. Hat die Quelle noch keine Kennung, ist jeder Verweis auf sie ein
+Kandidat, ohne Aufruf.
+
+| Zeile | Was du tust |
+|---|---|
+| „Grundrezept“ | Die Kennung kommt unter `grundrezepte`. |
+| „Vielleicht“ | Lies die genannte Datei. Ist es das gemeinte Rezept, kommt seine Kennung unter `grundrezepte`, und die Zeile „Kandidat“ entfällt. Im Zweifel wird es eine Frage in Schritt 4. |
+| „Kandidat“ | Merk ihn dir mit Quelle und Seite für den Schluss. |
+
+Die Zutat selbst bleibt in der Zutatenliste, auch wenn sie ein Grundrezept hat.
+
+Fertig, wenn jeder Verweis im Rezepttext eine Kennung hat oder Kandidat ist.
+
 ## 4. Freigabe
 
 Zeig alles auf einmal, bevor etwas geschrieben wird:
@@ -95,8 +124,9 @@ Zeig alles auf einmal, bevor etwas geschrieben wird:
 2. die Portionen und die Erschließung: Küche, Gerichtart, Hauptzutaten, Aufwand,
    Zeiten und Schlagworte, die zweisprachigen auf Deutsch und Englisch
 3. die Zutatenliste als Tabelle: im Rezept, deutsch, englisch, Menge und Einheit
-4. wer als Erfasser eingetragen wird
-5. die offenen Fragen, jede mit deiner empfohlenen Antwort. Die Portionen
+4. die Grundrezepte mit Titel und Kennung und die Kandidaten
+5. wer als Erfasser eingetragen wird
+6. die offenen Fragen, jede mit deiner empfohlenen Antwort. Die Portionen
    gehören dazu, wenn das Rezept sie nicht nennt. Was du geschätzt hast,
    steht hier als Schätzung.
 
@@ -123,10 +153,25 @@ Bei einer Webseite und bei einem Buch gilt dazu die Reihenfolge unter
 2. Die Datei `<wurzel>/rezepte/<kennung>-<titel>.md` in UTF-8 anlegen, der Titel klein,
    mit Bindestrichen und ohne Umlaute: `re-010003-omas-kaesekuchen.md`. Bei
    `quelle: eigen` stehen `seite`, `adresse` und `sicherung` nicht da.
-3. `<python> "${CLAUDE_PLUGIN_ROOT}/scripts/pruefen.py" --wurzel "<wurzel>" rezepte/<datei>`
+3. Den Rezepttext festhalten. Das trägt die `pruefsumme` ein, die du beim Anlegen
+   weglässt:
+
+   ```
+   <python> "${CLAUDE_PLUGIN_ROOT}/scripts/rezepttext.py" festhalten rezepte/<datei> --wurzel "<wurzel>"
+   ```
+4. `<python> "${CLAUDE_PLUGIN_ROOT}/scripts/pruefen.py" --wurzel "<wurzel>" rezepte/<datei>`
 
 Fertig, wenn „Keine Verstöße“ dasteht. Einen Verstoß behebst du im
 Frontmatter; der freigegebene Rezepttext bleibt, wie er ist.
 
-Zum Schluss nennst du Titel, Kennung und Datei, dazu die Verstöße in anderen
-Dateien aus Schritt 1, ohne sie zu ändern.
+**Wer hat auf dieses Rezept gewartet?** Such mit Grep in `<wurzel>/rezepte/` nach
+seinem Titel, bei einem Buch auch nach seiner Seite. Verweist der Rezepttext
+einer anderen Datei darauf und fehlt die neue Kennung unter ihren `grundrezepte`,
+schlag vor, sie nachzutragen, nach [korrektur.md](korrektur.md).
+
+Zum Schluss nennst du:
+
+- Titel, Kennung und Datei
+- jeden Kandidaten mit Quelle und Seite oder Adresse, als Vorschlag für den
+  nächsten Import
+- die Verstöße in anderen Dateien aus Schritt 1, ohne sie zu ändern

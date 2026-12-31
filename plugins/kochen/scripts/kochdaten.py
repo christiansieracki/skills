@@ -9,6 +9,7 @@ dass ein Erfasser vorher etwas installiert. Die Ausnahme ist `fotos.py`.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -116,6 +117,25 @@ def finde_sammlung(wurzel: Path | None, start: Path | None = None) -> Path:
         raise Abbruch(f"Keine {SAMMLUNG_MARKER} gefunden. Das Skript in der Rezeptsammlung "
                       f"starten oder den Pfad mit --wurzel angeben.")
     return gefunden
+
+
+def datei_der_sammlung(wurzel: Path, pfad: Path, ab_wurzel: bool,
+                       ordner: tuple[str, ...] = ("rezepte", "quellen")) -> str:
+    """Eine auf der Kommandozeile genannte .md-Datei als Pfad ab der Wurzel.
+
+    Mit `ab_wurzel` gilt ein relativer Pfad ab der Wurzel, wie die Skripte ihn
+    auch ausgeben, sonst ab dem aktuellen Ordner. Bricht ab, wenn die Datei
+    nicht unmittelbar in einem der `ordner` liegt.
+    """
+    pfad = (wurzel / pfad if ab_wurzel else pfad).resolve()
+    try:
+        datei = pfad.relative_to(wurzel)
+    except ValueError:
+        raise Abbruch(f"{pfad} liegt nicht in {wurzel}.") from None
+    if datei.parent.as_posix() not in ordner or datei.suffix != ".md":
+        erlaubt = {"rezepte": "ein Rezept unter rezepte/", "quellen": "eine Quelle unter quellen/"}
+        raise Abbruch(f"{datei.as_posix()} ist nicht {' oder '.join(erlaubt[o] for o in ordner)}.")
+    return datei.as_posix()
 
 
 def lies_marker(pfad: Path) -> dict:
@@ -428,6 +448,19 @@ def lies_frontmatter(text: str) -> tuple[dict, str]:
     if i < len(kopf):
         raise FrontmatterFehler(kopf[i][0], "Unerwartet eingerückt oder eine Liste ohne Feld.")
     return daten, "\n".join(zeilen[ende + 1:])
+
+
+PRUEFSUMME = re.compile(r"[0-9a-f]{16}")
+
+
+def pruefsumme(rumpf: str) -> str:
+    """Woran zu erkennen ist, ob ein Rezepttext noch so dasteht wie freigegeben.
+
+    Zeilenenden und Leerraum am Anfang und Ende zählen nicht: Die ändert schon
+    ein Editor beim Speichern, ohne dass jemand den Text anfasst.
+    """
+    text = rumpf.replace("\r\n", "\n").replace("\r", "\n").strip()
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 def rohe_dateien(wurzel: Path, ordner: str) -> Iterator[tuple[str, str]]:

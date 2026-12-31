@@ -162,6 +162,7 @@ zutaten:
   - de: Salz
     en: salt
 grundrezepte: [re-010007]
+pruefsumme: "4f0c1d8e2b7a9365"
 ---
 
 # Kichererbsencurry
@@ -184,16 +185,32 @@ Die Zwiebel fein hacken …
 | `bilder` | nein | Pfade unter `bilder/`, alle Bilder der Quelle zu diesem Rezept, dasselbe Foto in mehreren Größen oder Zuschnitten einmal |
 | `erfasser` | ja | Erfassernummer als Text, `"01"` |
 | `erfasst` | ja | Datum des Imports, `2026-12-20` |
+| `pruefsumme` | ja | hält den freigegebenen Rezepttext fest, siehe unten |
 
 Welche der Felder `seite`, `adresse` und `sicherung` dastehen, folgt aus der
 Art der Quelle; die anderen stehen nicht da. Bei `quelle: eigen` steht keines.
 Alle Pfade sind relativ zur Wurzel der Rezeptsammlung, liegen in ihrem Ordner,
 ohne `..`, und die Datei muss da sein.
 
+### Prüfsumme
+
+An der `pruefsumme` erkennt `pruefen.py`, ob der Rezepttext noch der freigegebene
+ist. `rezepttext.py festhalten` trägt sie nach dem Import ein und ersetzt nie
+eine, die schon dasteht. Sie besteht aus den ersten 16 Zeichen des SHA-256 über
+den Rezepttext in UTF-8, mit `\n` als Zeilenende und ohne Leerraum am Anfang und
+Ende, und steht in Anführungszeichen.
+
+Passt sie nicht mehr, wurde der Rezepttext geändert und gehört wieder in den
+Wortlaut von damals.
+
 ### Erschließung
 
 Zweisprachig, damit die Suche auf Deutsch und Englisch Rezepte beider
 Sprachen findet. Der Rezepttext bleibt dabei, wie er ist.
+
+Jeder Erfasser darf die Erschließung jedes Rezepts korrigieren, auch eines, das
+ein anderer erfasst hat. Eine Korrektur ändert nur die Felder dieser Tabelle;
+`erfasser` und `erfasst` nennen weiter den Import.
 
 | Feld | Pflicht | Inhalt |
 |---|---|---|
@@ -205,7 +222,7 @@ Sprachen findet. Der Rezepttext bleibt dabei, wie er ist.
 | `zeit_gesamt` | ja | Minuten vom Anfang bis zum Essen, mit Garen, Ruhen und Marinieren |
 | `schlagworte` | ja | darunter `de` und `en`, je eine Liste mit mindestens einem Schlagwort |
 | `zutaten` | ja | die normalisierte Zutatenliste, siehe unten |
-| `grundrezepte` | nein | Kennungen von Rezepten, auf die der Rezepttext verweist, etwa „Garam Masala, siehe Seite 12“ |
+| `grundrezepte` | nein | Kennungen von Rezepten, auf die der Rezepttext verweist, etwa „Garam Masala, siehe Seite 12“; ein Verweis auf ein Rezept, das noch nicht erfasst ist, steht hier nicht |
 
 **Gerichtart:**
 
@@ -338,5 +355,7 @@ aufwärts.
 | `fotos.py aufbereiten FOTO… --nach ORDNER` | legt jedes Foto aufrecht, höchstens 2000 Pixel lang und als JPEG in einen Zwischenordner, auch aus HEIC; `--drehen 270 0` dreht je Foto im Uhrzeigersinn, wenn eine Seite noch quer liegt, ebenso bei `ausschneiden`; die Fotos bleiben unverändert |
 | `fotos.py ausschneiden FOTO --rechteck 8 42 94 88 --nach ORDNER/bild-1.jpg` | schneidet ein Bild aus dem Foto, höchstens 2000 Pixel lang, das Rechteck in Prozent der aufrechten Seite: links, oben, rechts, unten; daneben entsteht eine Vorschau mit Rahmen |
 | `fotos.py uebernehmen --kennung re-010003 --bilder ORDNER/bild-1.jpg` | legt die Ausschnitte unter der Kennung ab und gibt `bilder` für das Frontmatter aus, mit der Kennung einer Quelle deren `cover` |
+| `grundrezept.py suchen --titel "Garam Masala" --quelle qu-010001 --seite 12` | nennt das Rezept, auf das ein Verweis im Rezepttext zeigt, oder den Kandidaten, der noch zu importieren ist; statt Quelle und Seite auch `--adresse` oder `--quelle eigen`; schreibt nichts |
+| `rezepttext.py festhalten rezepte/re-010001-….md` | trägt die `pruefsumme` des Rezepttexts ein; passt eine vorhandene nicht mehr, lehnt es ab |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |

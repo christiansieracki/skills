@@ -88,6 +88,7 @@ seite: 112
 portionen: 4
 erfasser: "01"
 erfasst: 2026-12-20
+pruefsumme: "ee9aa5a9626011b7"
 kueche:
   - de: Indisch
     en: Indian
@@ -138,6 +139,7 @@ portionen: 2
 bilder: [bilder/re-010002-1.jpg]
 erfasser: "01"
 erfasst: 2026-12-20
+pruefsumme: "db79577cbe318d1a"
 kueche:
   - de: Thailändisch
     en: Thai
@@ -177,6 +179,7 @@ quelle: eigen
 portionen: 2
 erfasser: "02"
 erfasst: 2026-12-20
+pruefsumme: "1089a2a815947715"
 kueche:
   - de: Deutsch
     en: German

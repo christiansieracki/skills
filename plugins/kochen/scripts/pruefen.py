@@ -30,17 +30,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adressen import ADRESSE, ohne_beiwerk, vergleichbar, webseite_von  # noqa: E402
 from buecher import SEITE_FORM, Buch, gleicher_titel, isbn_13, seiten  # noqa: E402
 from kochdaten import (  # noqa: E402
-    AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, QUELLE_PREFIX, QUELLENARTEN,
+    AUFWAND, EIGEN, EINHEITEN, GERICHTARTEN, PRUEFSUMME, QUELLE_PREFIX, QUELLENARTEN,
     REZEPT_PREFIX, SAMMLUNG_MARKER, Abbruch, FrontmatterFehler, erfasser_text,
-    finde_sammlung,
+    datei_der_sammlung, finde_sammlung,
     kennung_am_dateinamen, konsole_vorbereiten, lies_frontmatter, lies_marker,
-    pruefe_formatversion, zerlege_kennung,
+    pruefe_formatversion, pruefsumme, zerlege_kennung,
 )
 
 REZEPT_FELDER = {
     "kennung", "titel", "sprache", "quelle", "seite", "adresse", "sicherung",
-    "portionen", "bilder", "erfasser", "erfasst", "kueche", "gerichtart",
-    "hauptzutaten", "aufwand", "zeit_aktiv", "zeit_gesamt", "schlagworte",
+    "portionen", "bilder", "erfasser", "erfasst", "pruefsumme", "kueche",
+    "gerichtart", "hauptzutaten", "aufwand", "zeit_aktiv", "zeit_gesamt", "schlagworte",
     "zutaten", "grundrezepte",
 }
 QUELLE_FELDER = {
@@ -373,8 +373,22 @@ def pruefe_rezept(p: Pruefung, datei: str, fm: dict, rumpf: str, sammlung: Samml
                 elif verweis not in sammlung.rezepte:
                     p.melde(datei, f"grundrezepte[{i}]", f"ein Rezept {zeige(verweis)} gibt es nicht")
 
+    pruefe_rezepttext(p, datei, fm, rumpf)
+
+
+def pruefe_rezepttext(p: Pruefung, datei: str, fm: dict, rumpf: str) -> None:
+    """Ob der Rezepttext noch der freigegebene ist."""
+    summe = fm.get("pruefsumme")
     if not rumpf.strip():
         p.melde(datei, "Rezepttext", "fehlt unter dem Frontmatter")
+    elif summe is None:
+        p.melde(datei, "pruefsumme", f"{FEHLT}, rezepttext.py festhalten trägt sie ein")
+    elif not isinstance(summe, str) or not PRUEFSUMME.fullmatch(summe):
+        p.melde(datei, "pruefsumme", f"muss aus 16 Zeichen in Anführungszeichen bestehen, wie "
+                                     f"rezepttext.py festhalten sie schreibt, steht da: {zeige(summe)}")
+    elif summe != pruefsumme(rumpf):
+        p.melde(datei, "Rezepttext", "hat sich seit dem Import geändert und gehört wieder in den "
+                                     "Wortlaut von damals; korrigieren lässt sich nur die Erschließung")
 
 
 def pruefe_quelle(p: Pruefung, datei: str, fm: dict, sammlung: Sammlung) -> None:
@@ -643,29 +657,11 @@ def main() -> int:
 
     try:
         wurzel = finde_sammlung(a.wurzel, a.dateien[0].resolve().parent if a.dateien else None)
+        nur = {datei_der_sammlung(wurzel, pfad, ab_wurzel=a.wurzel is not None)
+               for pfad in a.dateien} or None
     except Abbruch as grund:
         print(grund, file=sys.stderr)
         return 2
-
-    nur = None
-    if a.dateien:
-        nur = set()
-        for pfad in a.dateien:
-            # Mit --wurzel gilt ein relativer Pfad ab der Wurzel, wie
-            # pruefen.py ihn auch ausgibt.
-            if a.wurzel is not None and not pfad.is_absolute():
-                pfad = wurzel / pfad
-            pfad = pfad.resolve()
-            try:
-                datei = pfad.relative_to(wurzel).as_posix()
-            except ValueError:
-                print(f"{pfad} liegt nicht in {wurzel}.", file=sys.stderr)
-                return 2
-            if Path(datei).parent.as_posix() not in ("rezepte", "quellen") or pfad.suffix != ".md":
-                print(f"{datei} ist weder ein Rezept unter rezepte/ noch eine Quelle unter "
-                      f"quellen/.", file=sys.stderr)
-                return 2
-            nur.add(datei)
 
     p = Pruefung(wurzel)
     try:

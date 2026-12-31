@@ -157,4 +157,5 @@ abweicht.
    `bilder` aus der Ausgabe. Zwei Seiten stehen in Anführungszeichen:
    `seite: "112-113"`.
 
-Danach mit `pruefen.py` das Rezept prüfen und eine neue oder ergänzte Quelle mit.
+Danach wie in Schritt 5 den Rezepttext festhalten und mit `pruefen.py` das Rezept
+prüfen, eine neue oder ergänzte Quelle mit.

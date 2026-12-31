@@ -94,4 +94,5 @@ sich nur, wo er von der Seite abweicht.
    Zeile für Zeile aus der Ausgabe. Ab hier ist die Kennung vergeben: Klappt
    das Schreiben nicht gleich, bleibt es bei ihr.
 
-Danach mit `pruefen.py` das Rezept prüfen und eine neue Quelle mit.
+Danach wie in Schritt 5 den Rezepttext festhalten und mit `pruefen.py` das Rezept
+prüfen, eine neue Quelle mit.

@@ -101,6 +101,13 @@ FAELLE_REZEPT = [
      "grundrezepte: [re-010099]", f"{WEB}: grundrezepte[1]:"),
     ("unbekanntes Feld", BUCH, REZEPT_BUCH, "portionen: 4", "portionen: 4\nportion: 4",
      f"{BUCH}: portion:"),
+    ("Rezepttext geändert", BUCH, REZEPT_BUCH, "20 Minuten köcheln", "25 Minuten köcheln",
+     f"{BUCH}: Rezepttext:"),
+    ("Tippfehler im Rezepttext behoben", WEB, REZEPT_WEBSEITE, "Rinse 1 cup of rice",
+     "Rinse 1 cup rice", f"{WEB}: Rezepttext:"),
+    ("pruefsumme fehlt", EIGEN, REZEPT_EIGEN, 'pruefsumme: "1089a2a815947715"\n', "", f"{EIGEN}: pruefsumme:"),
+    ("pruefsumme falsch geformt", EIGEN, REZEPT_EIGEN, 'pruefsumme: "1089a2a815947715"', "pruefsumme: neu",
+     f"{EIGEN}: pruefsumme:"),
     ("Rezepttext fehlt", EIGEN, REZEPT_EIGEN,
      "Alles verrühren und in der Pfanne ausbacken.\n", "", f"{EIGEN}: Rezepttext:"),
 ]

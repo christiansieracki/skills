@@ -114,6 +114,17 @@ Ziel: Koch-Welle zum Lesen in der App, mit dem Hochladen (#107).
 
 ## Bewusst nicht gebaut
 
+### Koch-Plugin: Fehler außerhalb der Erschließung
+
+Aus #90. Eine Korrektur ändert nur die Erschließung. Ist beim Import die Seite
+oder die Portionenzahl falsch gelesen worden oder der Rezepttext falsch
+abgeschrieben, gibt es dafür keinen Weg im Skill; ein geänderter Rezepttext ist
+danach ein Verstoß. Abhilfe wäre eine zweite Freigabe des Rezepttexts, die auch
+die Prüfsumme erneuert.
+
+Ziel: bewusst nicht. Auslöser: Der Erfasser findet in einem erfassten Rezept
+einen Abschreibfehler.
+
 ### Koch-Plugin: Webseiten, die den Abruf sperren
 
 Aus #88. Manche Rezeptseiten antworten einem Skript mit 403, beim Versuch am
