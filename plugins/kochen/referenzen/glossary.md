@@ -43,6 +43,11 @@ geplant wird: Ein Rezept der Gerichtart Frühstück darf auch abends auf den
 Tisch.
 _Avoid_: Kategorie, Rezeptart, Gang
 
+**Grundrezept**:
+Ein **Rezept**, auf das der Text eines anderen verweist, etwa eine
+Gewürzmischung, ein Fond oder ein Teig.
+_Avoid_: Basisrezept, Unterrezept, Teilrezept
+
 **Quelle**:
 Ein Buch, eine Webseite oder ein Dokument, aus dem **Rezepte** stammen, als
 eigener Eintrag, damit man es wiederfindet: beim Buch Titel, Autor und wo es
