@@ -131,7 +131,9 @@ class Erfunden(unittest.TestCase):
                 self.assertNotRegex(text, r"\S@\S")
                 hosts = re.findall(r"(?:https?:)?//([^/\s\"'<>):]+)", text)
                 self.assertEqual([h for h in hosts if not BEISPIELHOST.fullmatch(h)], [])
-                self.assertNotRegex(text, r"(?i)\bwww\.")
+                # Auch ohne http davor, etwa www.… oder ein Name mit .de am Ende.
+                nackt = re.findall(r"(?i)\b[\w.-]+\.(?:de|com|org|net|at|ch|eu|io|app)\b", text)
+                self.assertEqual([h for h in nackt if not BEISPIELHOST.fullmatch(h)], [])
 
     def test_bilder_tragen_keine_angaben_zur_aufnahme(self):
         for bild in (SAMMLUNG / "bilder").iterdir():

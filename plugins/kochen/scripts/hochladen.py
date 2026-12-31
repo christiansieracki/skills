@@ -3,8 +3,8 @@
 
     <python> hochladen.py schreiben --nach ORDNER
 
-Je Rezept, Quelle und Bild entsteht eine JSON-Datei mit einem Eintrag, wie ihn
-das Datenmodell unter „Was hochgeladen wird“ beschreibt. ORDNER ist neu oder
+Je Rezept, Quelle und Bild entsteht eine JSON-Datei in der Form, die das
+Datenmodell unter „Was hochgeladen wird“ beschreibt. ORDNER ist neu oder
 leer und liegt außerhalb der Rezeptsammlung. In die App schickt das Skript noch
 nichts.
 
@@ -16,12 +16,13 @@ from __future__ import annotations
 
 import argparse
 import base64
+import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
-    FORMATVERSION, Abbruch, endung, finde_sammlung, konsole_vorbereiten, rezepttext,
+    FORMATVERSION, Abbruch, bildart, finde_sammlung, konsole_vorbereiten, rezepttext,
     schreibe_json,
 )
 from pruefen import Pruefung, lies_dateien, marker_zum_schreiben, pruefe_sammlung  # noqa: E402
@@ -34,7 +35,7 @@ BILDTYPEN = {"jpg": "image/jpeg", "png": "image/png", "gif": "image/gif",
              "webp": "image/webp", "avif": "image/avif"}
 
 # Mehr passt als Base64-Text nicht in einen Eintrag der Datenbank (ADR 0004).
-BILD_HOECHSTENS = 1_490_000
+BILD_IN_DER_APP_HOECHSTENS = 1_490_000
 
 
 def ohne_leere(wert):
@@ -60,10 +61,10 @@ def quelle_form(fm: dict) -> dict:
 
 def bild_form(wurzel: Path, pfad: str) -> dict:
     inhalt = (wurzel / pfad).read_bytes()
-    art = endung(inhalt)
+    art = bildart(inhalt)
     if art is None:
         raise Abbruch(f"{pfad} ist kein Bild in JPEG, PNG, GIF, WebP oder AVIF.")
-    if len(inhalt) > BILD_HOECHSTENS:
+    if len(inhalt) > BILD_IN_DER_APP_HOECHSTENS:
         raise Abbruch(f"{pfad} ist zu groß für die App, erlaubt sind 1,49 MB.")
     return {"formatversion": FORMATVERSION, "pfad": pfad, "typ": BILDTYPEN[art],
             "daten": base64.b64encode(inhalt).decode("ascii")}
@@ -81,7 +82,7 @@ def lies_ohne_verstoss(wurzel: Path) -> tuple[list[tuple[dict, str]], list[dict]
 
 
 def forme(wurzel: Path) -> dict[str, dict]:
-    """Jeder Eintrag, der hochgeladen wird, unter dem Namen seiner Datei."""
+    """Jedes JSON-Objekt, das hochgeladen wird, unter dem Namen seiner Datei."""
     rezepte, quellen = lies_ohne_verstoss(wurzel)
     ergebnis = {f"rezepte/{fm['kennung']}.json": rezept_form(fm, rumpf) for fm, rumpf in rezepte}
     ergebnis |= {f"quellen/{fm['kennung']}.json": quelle_form(fm) for fm in quellen}
@@ -92,11 +93,17 @@ def forme(wurzel: Path) -> dict[str, dict]:
 
 def schreibe(wurzel: Path, nach: Path) -> None:
     verlange_neuen_ordner(wurzel, nach)
-    eintraege = forme(wurzel)
-    for datei, eintrag in eintraege.items():
-        (nach / datei).parent.mkdir(parents=True, exist_ok=True)
-        schreibe_json(nach / datei, eintrag)
-    print(f"{len(eintraege)} Einträge geschrieben nach {nach}")
+    objekte = forme(wurzel)
+    try:
+        for datei, objekt in objekte.items():
+            (nach / datei).parent.mkdir(parents=True, exist_ok=True)
+            schreibe_json(nach / datei, objekt)
+    except OSError:
+        # Der Ordner war neu oder leer, darin liegt nur, was hier entstanden ist.
+        for ordner in ("rezepte", "quellen", "bilder"):
+            shutil.rmtree(nach / ordner, ignore_errors=True)
+        raise
+    print(f"{len(objekte)} Dateien geschrieben nach {nach}")
 
 
 def main() -> int:

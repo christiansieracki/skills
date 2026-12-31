@@ -470,8 +470,11 @@ def pruefsumme(rumpf: str) -> str:
     return hashlib.sha256(rezepttext(rumpf).encode("utf-8")).hexdigest()[:16]
 
 
-def endung(inhalt: bytes) -> str | None:
-    """Die Dateiendung nach dem Inhalt; was der Server behauptet, stimmt nicht immer."""
+def bildart(inhalt: bytes) -> str | None:
+    """Die Art eines Bildes als Dateiendung, nach dem Inhalt; None, wenn es keines ist.
+
+    Der Name einer Datei und die Angabe eines Servers stimmen nicht immer.
+    """
     if inhalt.startswith(b"\xff\xd8\xff"):
         return "jpg"
     if inhalt.startswith(b"\x89PNG\r\n\x1a\n"):

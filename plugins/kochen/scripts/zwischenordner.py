@@ -17,7 +17,7 @@ from kochdaten import Abbruch  # noqa: E402
 
 def verlange_ausserhalb(wurzel: Path, pfad: Path) -> None:
     if pfad.resolve().is_relative_to(wurzel):
-        raise Abbruch(f"{pfad} liegt in der Rezeptsammlung. Vor der Freigabe kommt nichts hinein.")
+        raise Abbruch(f"{pfad} liegt in der Rezeptsammlung, gebraucht wird ein Ordner außerhalb.")
 
 
 def verlange_neuen_ordner(wurzel: Path, nach: Path) -> None:

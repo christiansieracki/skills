@@ -191,7 +191,9 @@ Die Zwiebel fein hacken …
 Welche der Felder `seite`, `adresse` und `sicherung` dastehen, folgt aus der
 Art der Quelle; die anderen stehen nicht da. Bei `quelle: eigen` steht keines.
 Alle Pfade sind relativ zur Wurzel der Rezeptsammlung, liegen in ihrem Ordner,
-ohne `..`, und die Datei muss da sein.
+ohne `..`, und die Datei muss da sein. Sie stehen genau so da, wie Ordner und Datei
+heißen, auch in Groß- und Kleinschreibung und mit `/`: Windows sähe über einen
+Unterschied hinweg, die App nicht.
 
 ### Prüfsumme
 
@@ -337,21 +339,21 @@ Weiterleitungen.
 
 ## Was hochgeladen wird
 
-Je Rezept, je Quelle und je Bild ein eigener **Eintrag**, ein JSON-Objekt in
-UTF-8. So lässt sich ein einzelnes Rezept ersetzen, ohne den Rest noch einmal zu
-schicken. Ein Beispiel für alle drei liegt in `beispielordner/hochladen/`, von
-`hochladen.py` aus der Rezeptsammlung daneben erzeugt.
+Je Rezept, je Quelle und je Bild ein eigenes JSON-Objekt in UTF-8. So lässt sich
+ein einzelnes Rezept ersetzen, ohne den Rest noch einmal zu schicken. Ein
+Beispiel für alle drei liegt in `beispielordner/hochladen/`, von `hochladen.py`
+aus der Rezeptsammlung daneben erzeugt.
 
-Jeder Eintrag trägt `formatversion`, die Zahl aus „Markerdatei und
-Formatversion“. Daran erkennt der Serverteil einen Eintrag, dessen Form er nicht
+Jedes Objekt trägt `formatversion`, die Zahl aus „Markerdatei und
+Formatversion“. Daran erkennt der Serverteil ein Objekt, dessen Form er nicht
 kennt. Die Markerdatei mit den Namen der Erfasser, `sicherungen/` und Bilder,
 die kein Rezept und keine Quelle nennt, werden nicht hochgeladen. Hat die
-Rezeptsammlung einen Verstoß, erzeugt `hochladen.py` keinen Eintrag.
+Rezeptsammlung einen Verstoß, erzeugt `hochladen.py` nichts.
 
 **Rezept:** jedes Feld aus dem Frontmatter unter demselben Namen und mit demselben
 Wert, bis auf diese Unterschiede:
 
-| Feld | Im Eintrag |
+| Feld | Im Objekt |
 |---|---|
 | `sicherung`, `pruefsumme` | fehlen, sie betreffen nur den Ordner auf dem Rechner |
 | `seite` | immer Text, auch `"112"` |
@@ -399,6 +401,6 @@ aufwärts.
 | `fotos.py uebernehmen --kennung re-010003 --bilder ORDNER/bild-1.jpg` | legt die Ausschnitte unter der Kennung ab und gibt `bilder` für das Frontmatter aus, mit der Kennung einer Quelle deren `cover` |
 | `grundrezept.py suchen --titel "Garam Masala" --quelle qu-010001 --seite 12` | nennt das Rezept, auf das ein Verweis im Rezepttext zeigt, oder den Kandidaten, der noch zu importieren ist; statt Quelle und Seite auch `--adresse` oder `--quelle eigen`; schreibt nichts |
 | `rezepttext.py festhalten rezepte/re-010001-….md` | trägt die `pruefsumme` des Rezepttexts ein; passt eine vorhandene nicht mehr, lehnt es ab |
-| `hochladen.py schreiben --nach ORDNER` | schreibt jeden Eintrag, der in die App gehört, als JSON-Datei in einen neuen Ordner außerhalb der Rezeptsammlung; schickt nichts in die App; bei einem Verstoß oder einem zu großen Bild schreibt es nichts |
+| `hochladen.py schreiben --nach ORDNER` | schreibt jedes Rezept, jede Quelle und jedes Bild in der Form für die App als JSON-Datei in einen neuen Ordner außerhalb der Rezeptsammlung; schickt nichts in die App; bei einem Verstoß, einem zu großen Bild oder einem in anderem Format als den fünf unter „Was hochgeladen wird“ schreibt es nichts |
 | `pruefen.py` | prüft Markerdatei, Rezepte und Quellen gegen dieses Datenmodell und nennt jeden Verstoß mit Datei und Feld; Rückgabe 1 bei Verstößen, 2 wenn es nicht prüfen konnte |
 | `pruefen.py rezepte/re-010001-….md` | meldet nur die Verstöße dieser Dateien |

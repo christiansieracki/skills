@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -75,6 +76,20 @@ def zeige(wert) -> str:
 
 def anzahl(n: int, einzahl: str, mehrzahl: str) -> str:
     return f"{n} {einzahl if n == 1 else mehrzahl}"
+
+
+def genau_so_geschrieben(wurzel: Path, pfad: str) -> bool:
+    """Ob jeder Teil des Pfads so im Ordner steht.
+
+    Windows findet eine Datei auch in anderer Groß- und Kleinschreibung und mit
+    Backslash. In der App ist der Pfad nur noch Text.
+    """
+    ordner = wurzel
+    for teil in pfad.split("/"):
+        if teil not in os.listdir(ordner):
+            return False
+        ordner = ordner / teil
+    return True
 
 
 # --------------------------------------------------------------------------
@@ -134,6 +149,9 @@ class Pruefung:
             self.melde(datei, feld, f"{pfad} muss unter {ordner}/ liegen, etwa {ordner}/name")
         elif not (self.wurzel / pfad).is_file():
             self.melde(datei, feld, f"die Datei {pfad} gibt es nicht")
+        elif not genau_so_geschrieben(self.wurzel, pfad):
+            self.melde(datei, feld, f"{pfad} muss genau so geschrieben sein, wie die Datei heißt, "
+                                    f"mit / zwischen Ordner und Name")
 
     def adresse(self, datei: str, fm: dict, pflicht_bei: str | None) -> None:
         """`adresse`, Pflicht mit der Erklaerung `pflicht_bei`, sonst wahlweise."""

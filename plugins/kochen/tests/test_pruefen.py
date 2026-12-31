@@ -63,6 +63,13 @@ FAELLE_REZEPT = [
     ("portionen fehlt", BUCH, REZEPT_BUCH, "portionen: 4\n", "", f"{BUCH}: portionen:"),
     ("portionen null", BUCH, REZEPT_BUCH, "portionen: 4", "portionen: 0",
      f"{BUCH}: portionen:"),
+    # Für die App sind das drei verschiedene Bilder, unter Windows ist es eine Datei.
+    ("bild anders geschrieben als die Datei", WEB, REZEPT_WEBSEITE,
+     "bilder: [bilder/re-010002-1.jpg]", "bilder: [bilder/RE-010002-1.JPG]", f"{WEB}: bilder[1]:"),
+    ("bild mit Backslash", WEB, REZEPT_WEBSEITE, "bilder: [bilder/re-010002-1.jpg]",
+     "bilder: [bilder\\re-010002-1.jpg]", f"{WEB}: bilder[1]:"),
+    ("bild mit Umweg", WEB, REZEPT_WEBSEITE, "bilder: [bilder/re-010002-1.jpg]",
+     "bilder: [bilder/./re-010002-1.jpg]", f"{WEB}: bilder[1]:"),
     ("bild gibt es nicht", WEB, REZEPT_WEBSEITE, "bilder: [bilder/re-010002-1.jpg]",
      "bilder: [bilder/re-010002-1.jpg, bilder/weg.jpg]", f"{WEB}: bilder[2]:"),
     ("erfasser ohne Anführungszeichen", BUCH, REZEPT_BUCH, 'erfasser: "01"', "erfasser: 01",

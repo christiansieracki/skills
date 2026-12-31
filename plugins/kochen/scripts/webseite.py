@@ -40,7 +40,7 @@ from adressen import (  # noqa: E402
     ADRESSE, als_uri, eigene_adresse, vergleichbar, webseite_von,
 )
 from kochdaten import (  # noqa: E402
-    REZEPT_PREFIX, Abbruch, SchonErfasst, endung, feld_im_text, finde_sammlung,
+    REZEPT_PREFIX, Abbruch, SchonErfasst, bildart, feld_im_text, finde_sammlung,
     konsole_vorbereiten, rezept_in_worten, rohe_dateien, zerlege_kennung,
 )
 from pruefen import marker_zum_schreiben, verlange_erfasser  # noqa: E402
@@ -259,7 +259,7 @@ def lade_bilder(kandidaten: list[Bild], von: str, nach: Path
     gesehen: dict[bytes, Bild] = {}
     with ThreadPoolExecutor(max_workers=6) as helfer:
         for bild, inhalt in zip(kandidaten, helfer.map(lade, kandidaten)):
-            art = None if isinstance(inhalt, str) else endung(inhalt)
+            art = None if isinstance(inhalt, str) else bildart(inhalt)
             if art is None:
                 fehlend.append(FehlendesBild(bild, inhalt if isinstance(inhalt, str) else
                                              "kein Bild in JPEG, PNG, GIF, WebP oder AVIF"))

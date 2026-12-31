@@ -7,7 +7,7 @@ beide Ordner.
 | Ordner | Inhalt |
 |---|---|
 | `rezeptsammlung/` | Rezeptsammlung nach `referenzen/DATENMODELL.md`, von Hand gepflegt |
-| `hochladen/` | Je Rezept, Quelle und Bild ein Eintrag, erzeugt von `scripts/hochladen.py`, nie von Hand geändert |
+| `hochladen/` | Je Rezept, Quelle und Bild eine JSON-Datei, erzeugt von `scripts/hochladen.py`, nie von Hand geändert |
 
 Alles hier ist erfunden (ADR 0002): keine echten Namen, Mailadressen oder Links
 und keine Rezepte aus gekauften Büchern. Damit das auf den ersten Blick zu sehen

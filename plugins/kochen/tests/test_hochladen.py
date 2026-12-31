@@ -29,7 +29,7 @@ class HochladenTest(unittest.TestCase):
     def schreibe_form(self):
         return fuehre_aus("hochladen.py", "schreiben", "--nach", self.nach, "--wurzel", self.wurzel)
 
-    def eintrag(self, pfad: str) -> dict:
+    def schreibe_und_lies(self, pfad: str) -> dict:
         lauf = self.schreibe_form()
         self.assertEqual(lauf.returncode, 0, lauf.stderr)
         return json.loads((self.nach / pfad).read_text(encoding="utf-8"))
@@ -41,7 +41,7 @@ class HochladenTest(unittest.TestCase):
 class Form(HochladenTest):
 
     def test_ein_rezept_aus_einem_buch(self):
-        self.assertEqual(self.eintrag("rezepte/re-010001.json"), {
+        self.assertEqual(self.schreibe_und_lies("rezepte/re-010001.json"), {
             "formatversion": 1,
             "kennung": "re-010001",
             "titel": "Kichererbsencurry",
@@ -73,7 +73,7 @@ class Form(HochladenTest):
         })
 
     def test_ein_rezept_von_einer_webseite_ohne_seine_sicherungskopie(self):
-        rezept = self.eintrag("rezepte/re-010002.json")
+        rezept = self.schreibe_und_lies("rezepte/re-010002.json")
 
         self.assertEqual(rezept["adresse"], "https://rezepte.example.com/coconut-rice")
         self.assertEqual(rezept["bilder"], ["bilder/re-010002-1.jpg"])
@@ -87,7 +87,7 @@ class Form(HochladenTest):
         text = text.replace("    en: salt\n", "    en: salt\n    menge:\n    einheit:\n")
         schreibe(self.wurzel / BUCH, text)
 
-        rezept = self.eintrag("rezepte/re-010001.json")
+        rezept = self.schreibe_und_lies("rezepte/re-010001.json")
 
         self.assertNotIn("zeit_aktiv", rezept)
         self.assertEqual((rezept["grundrezepte"], rezept["bilder"]), ([], []))
@@ -96,7 +96,7 @@ class Form(HochladenTest):
     def test_eine_quelle_ohne_ihre_notiz(self):
         schreibe(self.wurzel / QBUCH, QUELLE_BUCH + "\nGeschenk, Umschlag fehlt.\n")
 
-        self.assertEqual(self.eintrag("quellen/qu-010001.json"), {
+        self.assertEqual(self.schreibe_und_lies("quellen/qu-010001.json"), {
             "formatversion": 1,
             "kennung": "qu-010001",
             "art": "buch",
@@ -112,7 +112,7 @@ class Form(HochladenTest):
 
     def test_ein_bild_als_text(self):
         # Die vier Bytes FF D8 FF D9 aus arbeitsordner.py.
-        self.assertEqual(self.eintrag("bilder/re-010002-1.jpg.json"), {
+        self.assertEqual(self.schreibe_und_lies("bilder/re-010002-1.jpg.json"), {
             "formatversion": 1,
             "pfad": "bilder/re-010002-1.jpg",
             "typ": "image/jpeg",
@@ -125,7 +125,7 @@ class Form(HochladenTest):
         (self.wurzel / "bilder" / "qu-010001-cover.png").write_bytes(b"\x89PNG\r\n\x1a\n")
         (self.wurzel / "bilder" / "uebrig.jpg").write_bytes(b"\xff\xd8\xff\xd9")
 
-        cover = self.eintrag("bilder/qu-010001-cover.png.json")
+        cover = self.schreibe_und_lies("bilder/qu-010001-cover.png.json")
 
         self.assertEqual(cover["typ"], "image/png")
         self.assertEqual(self.dateien(), {
@@ -173,8 +173,13 @@ class Ablehnen(HochladenTest):
 
         self.lehnt_ab("bilder/re-010002-1.jpg", "kein Bild")
 
+    def test_ein_ordner_in_der_rezeptsammlung(self):
+        self.nach = self.wurzel / "hochladen"
+
+        self.lehnt_ab("liegt in der Rezeptsammlung")
+
     def test_ein_ordner_in_dem_schon_etwas_liegt(self):
-        # Sonst bliebe ein Eintrag liegen, den es in der Sammlung nicht mehr gibt.
+        # Sonst bliebe eine Datei liegen, den es in der Sammlung nicht mehr gibt.
         alt = schreibe(self.nach / "rezepte" / "re-019999.json", "{}\n")
 
         lauf = self.schreibe_form()

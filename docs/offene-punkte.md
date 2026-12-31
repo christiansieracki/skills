@@ -112,6 +112,16 @@ gelöschten Rezept passiert und wer sich seine Kennung merkt.
 
 Ziel: Koch-Welle zum Lesen in der App, mit dem Hochladen (#107).
 
+### Koch-Plugin: Ein Verstoß hält das ganze Hochladen auf
+
+Aus #91. `hochladen.py` erzeugt nichts, solange die Rezeptsammlung irgendeinen
+Verstoß hat. Für das Beispiel im Beispielordner ist das richtig. #107 verlangt
+nur, dass Rezepte mit Verstößen nicht hochgeladen werden; die übrigen sollen
+dann vermutlich trotzdem in die App. Beim Hochladen ist zu klären, was mit einem
+Rezept passiert, dessen Quelle oder Grundrezept einen Verstoß hat.
+
+Ziel: Koch-Welle zum Lesen in der App, mit dem Hochladen (#107).
+
 ## Bewusst nicht gebaut
 
 ### Koch-Plugin: Fehler außerhalb der Erschließung
