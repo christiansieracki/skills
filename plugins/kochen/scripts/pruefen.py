@@ -537,8 +537,7 @@ def lies_dateien(p: Pruefung, ordner: str) -> dict[str, tuple[dict, str] | None]
             p.melde(datei, "Datei", "ist nicht in UTF-8 gespeichert")
             ergebnis[datei] = None
         except FrontmatterFehler as fehler:
-            stelle = f"Zeile {fehler.zeile}" if fehler.zeile else "Frontmatter"
-            p.melde(datei, stelle, fehler.meldung)
+            p.melde(datei, fehler.stelle, fehler.meldung)
             ergebnis[datei] = None
     return ergebnis
 

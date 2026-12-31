@@ -203,7 +203,7 @@ def schreibe_json(pfad: Path, daten: dict) -> None:
 class FrontmatterFehler(Exception):
     def __init__(self, zeile: int | None, meldung: str):
         super().__init__(meldung)
-        self.zeile = zeile
+        self.stelle = f"Zeile {zeile}" if zeile else "Frontmatter"
         self.meldung = meldung
 
 
@@ -428,21 +428,24 @@ def _liste(zeilen: list[list], i: int, einrueckung: int):
     return ergebnis, i
 
 
+def ende_des_frontmatters(zeilen: list[str]) -> int:
+    """Der Index der zweiten Zeile ---. Wirft FrontmatterFehler, wenn eine der beiden fehlt."""
+    if zeilen[0].removeprefix("\ufeff").rstrip() != "---":
+        raise FrontmatterFehler(None, "Die Datei beginnt nicht mit einer Zeile ---.")
+    for ende, zeile in enumerate(zeilen[1:], start=1):
+        if zeile.rstrip() == "---":
+            return ende
+    raise FrontmatterFehler(None, "Die zweite Zeile --- fehlt.")
+
+
 def lies_frontmatter(text: str) -> tuple[dict, str]:
     """Teilt eine Markdown-Datei in Frontmatter und Rumpf.
 
     Wirft FrontmatterFehler mit der Zeilennummer in der Datei, wenn das
     Frontmatter fehlt oder nicht in die Teilmenge passt.
     """
-    text = text.removeprefix("\ufeff")
     zeilen = text.split("\n")
-    if not zeilen or zeilen[0].rstrip() != "---":
-        raise FrontmatterFehler(None, "Die Datei beginnt nicht mit einer Zeile ---.")
-    for ende, zeile in enumerate(zeilen[1:], start=1):
-        if zeile.rstrip() == "---":
-            break
-    else:
-        raise FrontmatterFehler(None, "Die zweite Zeile --- fehlt.")
+    ende = ende_des_frontmatters(zeilen)
     kopf = _zeilen("\n".join(zeilen[1:ende]), erste=2)
     daten, i = _abbildung(kopf, 0, 0) if kopf else ({}, 0)
     if i < len(kopf):

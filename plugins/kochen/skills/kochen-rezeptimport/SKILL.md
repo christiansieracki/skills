@@ -108,8 +108,8 @@ Kandidat, ohne Aufruf.
 
 | Zeile | Was du tust |
 |---|---|
-| „Grundrezept“ | Die Kennung kommt unter `grundrezepte`. |
-| „Vielleicht“ | Lies die genannte Datei. Ist es das gemeinte Rezept, kommt seine Kennung unter `grundrezepte`, und die Zeile „Kandidat“ entfällt. Im Zweifel wird es eine Frage in Schritt 4. |
+| „Grundrezept“ | Die Kennung kommt unter `grundrezepte`. Sagt der Erfasser „mein“ und trägt sie die Nummer eines anderen, wird es eine Frage bei der Freigabe. |
+| „Vielleicht“ | Lies die genannte Datei. Ist es das gemeinte Rezept, kommt seine Kennung unter `grundrezepte`, und die Zeile „Kandidat“ entfällt. Im Zweifel wird es eine Frage bei der Freigabe. |
 | „Kandidat“ | Merk ihn dir mit Quelle und Seite für den Schluss. |
 
 Die Zutat selbst bleibt in der Zutatenliste, auch wenn sie ein Grundrezept hat.
@@ -161,13 +161,15 @@ Bei einer Webseite und bei einem Buch gilt dazu die Reihenfolge unter
    ```
 4. `<python> "${CLAUDE_PLUGIN_ROOT}/scripts/pruefen.py" --wurzel "<wurzel>" rezepte/<datei>`
 
-Fertig, wenn „Keine Verstöße“ dasteht. Einen Verstoß behebst du im
-Frontmatter; der freigegebene Rezepttext bleibt, wie er ist.
+   Einen Verstoß behebst du im Frontmatter; der freigegebene Rezepttext bleibt,
+   wie er ist.
+5. Nachsehen, welche Rezepte schon auf dieses verweisen: mit Grep in
+   `<wurzel>/rezepte/` nach seinem Titel, bei einem Buch auch nach seiner Seite.
+   Verweist ein Rezepttext darauf und fehlt die neue Kennung unter den
+   `grundrezepte` dieser Datei, schlag vor, sie nach [korrektur.md](korrektur.md)
+   nachzutragen.
 
-**Wer hat auf dieses Rezept gewartet?** Such mit Grep in `<wurzel>/rezepte/` nach
-seinem Titel, bei einem Buch auch nach seiner Seite. Verweist der Rezepttext
-einer anderen Datei darauf und fehlt die neue Kennung unter ihren `grundrezepte`,
-schlag vor, sie nachzutragen, nach [korrektur.md](korrektur.md).
+Fertig, wenn „Keine Verstöße“ dasteht und jede Fundstelle aus 5 angesehen ist.
 
 Zum Schluss nennst du:
 

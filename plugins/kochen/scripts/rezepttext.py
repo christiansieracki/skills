@@ -15,19 +15,15 @@ Grund auf stderr.
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kochdaten import (  # noqa: E402
-    Abbruch, FrontmatterFehler, datei_der_sammlung, finde_sammlung, konsole_vorbereiten,
-    lies_frontmatter, pruefsumme,
+    Abbruch, FrontmatterFehler, datei_der_sammlung, ende_des_frontmatters, finde_sammlung,
+    konsole_vorbereiten, lies_frontmatter, pruefsumme,
 )
 from pruefen import marker_zum_schreiben  # noqa: E402
-
-# Alles bis zur zweiten Zeile ---, davor kommt die neue Zeile.
-_KOPF = re.compile(r"\A\ufeff?---[^\n]*\n.*?(?=^---\s*?$)", re.S | re.M)
 
 
 def halte_fest(wurzel: Path, datei: str) -> str:
@@ -43,21 +39,21 @@ def halte_fest(wurzel: Path, datei: str) -> str:
     except UnicodeDecodeError:
         raise Abbruch(f"{datei} ist nicht in UTF-8 gespeichert.") from None
     except FrontmatterFehler as fehler:
-        stelle = f"Zeile {fehler.zeile}" if fehler.zeile else "Frontmatter"
-        raise Abbruch(f"{datei}: {stelle}: {fehler.meldung}") from None
+        raise Abbruch(f"{datei}: {fehler.stelle}: {fehler.meldung}") from None
     if not rumpf.strip():
         raise Abbruch(f"{datei}: Der Rezepttext fehlt unter dem Frontmatter.")
 
     summe = pruefsumme(rumpf)
-    if "pruefsumme" in fm:
+    if fm.get("pruefsumme") is not None:
         if fm["pruefsumme"] != summe:
-            raise Abbruch(f"{datei}: Der Rezepttext hat sich geändert, seit er festgehalten "
-                          f"wurde. Er gehört wieder in den Wortlaut von damals.")
+            raise Abbruch(f"{datei}: Die pruefsumme passt nicht zum Rezepttext. Hat er sich seit "
+                          f"dem Import geändert, gehört er wieder in den Wortlaut von damals.")
         return summe
-    ende = "\r\n" if "\r\n" in text else "\n"
-    kopf = _KOPF.match(text).end()
-    text = f'{text[:kopf]}pruefsumme: "{summe}"{ende}{text[kopf:]}'
-    pfad.write_bytes(text.encode("utf-8"))
+    zeilen = text.split("\n")
+    ende = ende_des_frontmatters(zeilen)
+    kopf = [z for z in zeilen[:ende] if not z.startswith("pruefsumme:")]
+    neu = f'pruefsumme: "{summe}"' + ("\r" if zeilen[ende].endswith("\r") else "")
+    pfad.write_bytes("\n".join([*kopf, neu, *zeilen[ende:]]).encode("utf-8"))
     return summe
 
 

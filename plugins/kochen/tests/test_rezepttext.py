@@ -46,6 +46,24 @@ class Festhalten(RezepttextTest):
         geprueft = self.pruefe()
         self.assertEqual(geprueft.returncode, 0, geprueft.stdout)
 
+    def test_ein_leeres_feld_wird_ausgefuellt(self):
+        schreibe(self.wurzel / EIGEN, REZEPT_EIGEN.replace(SUMME, "pruefsumme:\n"))
+
+        lauf = self.halte_fest()
+
+        self.assertEqual(lauf.returncode, 0, lauf.stderr)
+        geprueft = self.pruefe()
+        self.assertEqual(geprueft.returncode, 0, geprueft.stdout)
+
+    def test_ein_strich_im_rezepttext_ist_nicht_das_ende_des_frontmatters(self):
+        text = OHNE_SUMME + "\n---\n\nSchmeckt auch kalt.\n"
+        schreibe(self.wurzel / EIGEN, text)
+
+        self.assertEqual(self.halte_fest().returncode, 0)
+
+        self.assertEqual(self.rezept().split("---\n")[2:], text.split("---\n")[2:])
+        self.assertEqual(self.pruefe().returncode, 0)
+
     def test_andere_zeilenenden_sind_derselbe_text_und_bleiben_stehen(self):
         vorher = OHNE_SUMME.replace("\n", "\r\n").encode("utf-8")
         (self.wurzel / EIGEN).write_bytes(vorher)

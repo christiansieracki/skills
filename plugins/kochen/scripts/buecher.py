@@ -48,6 +48,12 @@ def gleicher_titel(einer: str, anderer: str) -> bool:
     return "".join(_worte(einer)) == "".join(_worte(anderer))
 
 
+def aehnlicher_titel(einer: str, anderer: str) -> bool:
+    """Ob der eine Titel im anderen steckt, wie „Pizzateig“ in „Omas Pizzateig“."""
+    kurz, lang = sorted(("".join(_worte(einer)), "".join(_worte(anderer))), key=len)
+    return bool(kurz) and kurz in lang
+
+
 @dataclass(frozen=True)
 class Buch:
     titel: str

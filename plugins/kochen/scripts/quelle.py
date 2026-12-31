@@ -40,9 +40,7 @@ def suche_buch(wurzel: Path, buch: Buch, seite: str, rezept: str) -> None:
                           ("rezept", rezept)):
         if not re.search(r"\w", wert):
             raise Abbruch(f"--{angabe} ist leer.")
-    gesucht = seiten(seite)
-    if gesucht is None:
-        raise Abbruch(f"--seite {seite} lässt sich nicht vergleichen, es muss {SEITE_FORM} sein.")
+    gesucht = verlange_seiten(seite)
 
     passend, aehnlich = [], []
     for datei, text in rohe_dateien(wurzel, "quellen"):
@@ -73,13 +71,25 @@ def suche_buch(wurzel: Path, buch: Buch, seite: str, rezept: str) -> None:
             print(zeile)
 
 
+def verlange_seiten(seite: str) -> set[str]:
+    """Die einzelnen Seiten aus `--seite`. Bricht ab, wenn sie sich nicht vergleichen lassen."""
+    gesucht = seiten(seite)
+    if gesucht is None:
+        raise Abbruch(f"--seite {seite} lässt sich nicht vergleichen, es muss {SEITE_FORM} sein.")
+    return gesucht
+
+
+def steht_auf(text: str, gesucht: set[str]) -> bool:
+    """Ob das Rezept in diesem rohen Text auf einer der Seiten steht."""
+    return bool((seiten(feld_im_text(text, "seite")) or set()) & gesucht)
+
+
 def auf_der_seite(wurzel: Path, quelle: str, gesucht: set[str], rezept: str
                   ) -> tuple[list[str], list[str]]:
     """Die Rezepte dieser Quelle auf einer der Seiten: die mit gleichem Titel und die anderen."""
     dasselbe, andere = [], []
     for datei, text in rohe_dateien(wurzel, "rezepte"):
-        if (feld_im_text(text, "quelle") == quelle
-                and (seiten(feld_im_text(text, "seite")) or set()) & gesucht):
+        if feld_im_text(text, "quelle") == quelle and steht_auf(text, gesucht):
             liste = dasselbe if gleicher_titel(feld_im_text(text, "titel"), rezept) else andere
             liste.append(f"{rezept_in_worten(datei, text)}, Seite {feld_im_text(text, 'seite')}")
     return dasselbe, andere

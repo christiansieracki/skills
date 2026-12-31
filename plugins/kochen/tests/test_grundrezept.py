@@ -87,6 +87,23 @@ class Unsicher(GrundrezeptTest):
             f"Vielleicht: re-010002 „Coconut Rice“, rezepte/re-010002-coconut-rice.md, {REIS}",
             f"Kandidat: „Coconut Rice“, {andere}"])
 
+    def test_ein_titel_der_im_anderen_steckt(self):
+        # Der Verweis nennt das Grundrezept selten genau so, wie es heißt.
+        schreibe(self.wurzel / "rezepte" / "re-020002-pizzateig.md", REZEPT_EIGEN
+                 .replace("re-020001", "re-020002")
+                 .replace("titel: Omas Pfannkuchen", 'titel: "Omas \\"bester\\" Pizzateig"'))
+        for titel, angaben, kennung in (
+                ("Pizzateig", {"quelle": "eigen"}, "re-020002"),
+                ("Omas Pfannkuchen vom Blech", {"quelle": "eigen"}, "re-020001"),
+                ("Garam", {"quelle": BUCH, "seite": "14"}, "re-010003"),
+                ("Rice", {"adresse": "https://rezepte.example.com/rice-2"}, "re-010002")):
+            with self.subTest(titel):
+                zeilen = self.suche(titel, **angaben)
+
+                self.assertEqual(len(zeilen), 2, zeilen)
+                self.assertTrue(zeilen[0].startswith(f"Vielleicht: {kennung} "), zeilen)
+                self.assertTrue(zeilen[1].startswith("Kandidat: "), zeilen)
+
     def test_zwei_mit_dem_titel_und_keine_seite(self):
         schreibe(self.wurzel / "rezepte" / "re-020002-pfannkuchen.md",
                  REZEPT_EIGEN.replace("re-020001", "re-020002"))
@@ -114,9 +131,9 @@ class Kandidat(GrundrezeptTest):
              "https://andere.example.org/paneer"),
             ({"quelle": "eigen"}, "eigenes Rezept"),
         ]
-        for angaben, herkunft in faelle:
+        for angaben, fundstelle in faelle:
             with self.subTest(angaben):
-                self.assertEqual(self.suche("Paneer", **angaben), [f"Kandidat: „Paneer“, {herkunft}"])
+                self.assertEqual(self.suche("Paneer", **angaben), [f"Kandidat: „Paneer“, {fundstelle}"])
 
     def test_dasselbe_gericht_aus_einer_anderen_quelle_ist_nicht_gemeint(self):
         # Der Verweis meint das Rezept dieses Buchs.

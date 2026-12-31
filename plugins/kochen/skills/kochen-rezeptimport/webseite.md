@@ -36,7 +36,9 @@ dir kommt nur die Gliederung in Markdown.
 - Weichen beide im Wortlaut voneinander ab, gilt die Seite.
 - Eine Überschrift, die es auf der Seite nicht gibt, bekommt der Rezepttext
   auch nicht. Kochgeschichten, Kommentare, Nährwerte, Bedienelemente wie „Cook
-  Mode“ und Hinweise auf andere Rezepte bleiben weg.
+  Mode“ und Werbung für andere Rezepte („Das könnte dir auch schmecken“) bleiben
+  weg. Ein Verweis in einer Zutat, einem Schritt oder einer Notiz („1 batch pizza
+  dough, see recipe“) gehört zum Rezepttext.
 
 Hat die Seite **keine strukturierten Rezeptdaten**, nimmst du alles aus
 `seite.txt` und sagst das dem Erfasser bei der Freigabe. Steht das Rezept auch

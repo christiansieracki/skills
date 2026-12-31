@@ -8,7 +8,7 @@
 Eine Zeile je Fund, und das Skript schreibt nichts:
 
     Grundrezept: re-010003 „Garam Masala“, rezepte/re-010003-garam-masala.md, Seite 12
-    Vielleicht: …    nur Titel oder Seite passt, oder es passen mehrere
+    Vielleicht: …    der Titel ist nur ähnlich, die Seite eine andere, oder es passen mehrere
     Kandidat: „Garam Masala“, qu-010001 „Erfundenes Currybuch“, Seite 12
 
 Der Kandidat steht da, solange kein Grundrezept feststeht: Er ist noch zu
@@ -27,42 +27,39 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adressen import ADRESSE, ohne_beiwerk, vergleichbar, webseite_von  # noqa: E402
-from buecher import SEITE_FORM, gleicher_titel, seiten  # noqa: E402
+from buecher import aehnlicher_titel, gleicher_titel  # noqa: E402
 from kochdaten import (  # noqa: E402
     EIGEN, Abbruch, feld_im_text, finde_sammlung, konsole_vorbereiten, rezept_in_worten,
     rohe_dateien,
 )
 from pruefen import marker_zum_schreiben  # noqa: E402
+from quelle import steht_auf, verlange_seiten  # noqa: E402
 
 
 def suche_in_quelle(wurzel: Path, titel: str, quelle: str, seite: str | None) -> None:
-    art, herkunft = EIGEN, "eigenes Rezept"
+    art, fundstelle = EIGEN, "eigenes Rezept"
     if quelle != EIGEN:
         art, name = lies_quelle(wurzel, quelle)
         stelle = (f"Seite {seite}" if seite else
                   "ohne Adresse" if art == "webseite" else "ohne Seite")
-        herkunft = f"{quelle} „{name}“, {stelle}"
+        fundstelle = f"{quelle} „{name}“, {stelle}"
     gesucht = None
     if seite is not None:
         if art in ("webseite", EIGEN):
             raise Abbruch(f"--seite gibt es nur bei einem Buch oder Dokument, nicht bei {quelle}.")
-        gesucht = seiten(seite)
-        if gesucht is None:
-            raise Abbruch(f"--seite {seite} lässt sich nicht vergleichen, "
-                          f"es muss {SEITE_FORM} sein.")
+        gesucht = verlange_seiten(seite)
 
     sicher, vielleicht = [], []
     for datei, text in rohe_dateien(wurzel, "rezepte"):
         if feld_im_text(text, "quelle") != quelle:
             continue
-        titel_passt = gleicher_titel(feld_im_text(text, "titel"), titel)
-        seite_passt = gesucht is not None and bool(
-            (seiten(feld_im_text(text, "seite")) or set()) & gesucht)
-        if titel_passt and (seite_passt or gesucht is None):
+        erfasst = feld_im_text(text, "titel")
+        seite_passt = gesucht is not None and steht_auf(text, gesucht)
+        if gleicher_titel(erfasst, titel) and (seite_passt or gesucht is None):
             sicher.append(fund(datei, text))
-        elif titel_passt or seite_passt:
+        elif seite_passt or aehnlicher_titel(erfasst, titel):
             vielleicht.append(fund(datei, text))
-    berichte(sicher, vielleicht, f"„{titel}“, {herkunft}")
+    berichte(sicher, vielleicht, f"„{titel}“, {fundstelle}")
 
 
 def suche_adresse(wurzel: Path, titel: str, adresse: str) -> None:
@@ -74,7 +71,7 @@ def suche_adresse(wurzel: Path, titel: str, adresse: str) -> None:
         if vergleichbar(erfasst) == vergleichbar(adresse):
             sicher.append(fund(datei, text))
         elif (webseite_von(erfasst) == webseite_von(adresse)
-              and gleicher_titel(feld_im_text(text, "titel"), titel)):
+              and aehnlicher_titel(feld_im_text(text, "titel"), titel)):
             vielleicht.append(fund(datei, text))
     berichte(sicher, vielleicht, f"„{titel}“, {ohne_beiwerk(adresse)}")
 
